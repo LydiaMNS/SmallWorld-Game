@@ -11,6 +11,7 @@ import javax.swing.*;
 import modele.jeu.Elfes;
 import modele.jeu.Coup;
 import modele.jeu.Jeu;
+import modele.jeu.Joueur;
 import modele.jeu.Unites;
 import modele.plateau.Biome;
 import modele.plateau.Case;
@@ -40,6 +41,13 @@ public class VueControleur extends JFrame implements Observer {
     private Case caseClic1; // mémorisation des cases cliquées
     private Case caseClic2;
 
+    // Étape 4 : Composants pour l'affichage des informations de tour
+    private JPanel panelInfo;  // Panneau d'information en haut
+    private JLabel labelJoueurActif;  // Affiche le joueur actif
+    private JLabel labelNumeroTour;    // Affiche le numéro de tour
+    private JLabel labelScoreJ1;       // Affiche le score du joueur 1
+    private JLabel labelScoreJ2;       // Affiche le score du joueur 2
+    private JButton boutonTerminerTour; // Bouton pour terminer le tour
 
     private ImagePanel[][] tabIP; // cases graphique (au moment du rafraichissement, chaque case va être associée à une icône background et front, suivant ce qui est présent dans le modèle)
 
@@ -56,8 +64,10 @@ public class VueControleur extends JFrame implements Observer {
         placerLesComposantsGraphiques();
 
         plateau.addObserver(this);
+        jeu.addTourObserver(this);  // Étape 4 : Observer aussi le jeu pour les changements de tour
 
         mettreAJourAffichage();
+        mettreAJourInformationsTour();  // Étape 4 : Afficher les informations initiales
 
     }
 
@@ -78,11 +88,34 @@ public class VueControleur extends JFrame implements Observer {
     private void placerLesComposantsGraphiques() {
         setTitle("Smallworld");
         setResizable(true);
-        setSize(sizeX * pxCase, sizeX * pxCase);
+        setSize(sizeX * pxCase, sizeX * pxCase + 100); // Étape 4 : Augmenter la hauteur pour le panneau d'info
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE); // permet de terminer l'application à la fermeture de la fenêtre
 
-        grilleIP = new JPanel(new GridLayout(sizeY, sizeX)); // grilleJLabels va contenir les cases graphiques et les positionner sous la forme d'une grille
+        // Étape 4 : Créer le panneau d'information en haut
+        panelInfo = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 10));
+        panelInfo.setBorder(BorderFactory.createTitledBorder("Informations de Partie"));
 
+        labelJoueurActif = new JLabel("Joueur actif: -");
+        labelNumeroTour = new JLabel("Tour: -");
+        labelScoreJ1 = new JLabel("J1: 0 pts");
+        labelScoreJ2 = new JLabel("J2: 0 pts");
+
+        boutonTerminerTour = new JButton("Terminer le tour");
+        boutonTerminerTour.addActionListener(e -> {
+            jeu.terminerTourManuellement();
+        });
+
+        panelInfo.add(labelJoueurActif);
+        panelInfo.add(labelNumeroTour);
+        panelInfo.add(new JSeparator(SwingConstants.VERTICAL));
+        panelInfo.add(labelScoreJ1);
+        panelInfo.add(labelScoreJ2);
+        panelInfo.add(new JSeparator(SwingConstants.VERTICAL));
+        panelInfo.add(boutonTerminerTour);
+
+        add(panelInfo, BorderLayout.NORTH);
+
+        grilleIP = new JPanel(new GridLayout(sizeY, sizeX)); // grilleJLabels va contenir les cases graphiques et les positionner sous la forme d'une grille
 
         tabIP = new ImagePanel[sizeX][sizeY];
 
@@ -116,7 +149,7 @@ public class VueControleur extends JFrame implements Observer {
                 grilleIP.add(iP);
             }
         }
-        add(grilleIP);
+        add(grilleIP, BorderLayout.CENTER);
     }
 
 
@@ -152,6 +185,7 @@ public class VueControleur extends JFrame implements Observer {
 
                     // Réinitialiser l'unité
                     tabIP[x][y].setFront(null);
+                    tabIP[x][y].setNombreUnites(0);  // Réinitialiser le compteur
 
                     // Afficher l'unité si présente
                     Unites u = c.getUnites();
@@ -159,7 +193,7 @@ public class VueControleur extends JFrame implements Observer {
 
                     if (u instanceof Elfes && nombreUnites > 0) {
                         tabIP[x][y].setFront(icoElfes);
-                        // TODO: Afficher le nombre d'unités (ex: "x3") sur la case
+                        tabIP[x][y].setNombreUnites(nombreUnites);  // Passer le nombre d'unités pour affichage
                     }
                 }
 
@@ -170,6 +204,28 @@ public class VueControleur extends JFrame implements Observer {
 
     }
 
+    /**
+     * Étape 4 : Met à jour l'affichage des informations de tour
+     */
+    private void mettreAJourInformationsTour() {
+        if (jeu != null) {
+            // Afficher le joueur actif
+            Joueur joueurActif = jeu.getJoueurActif();
+            if (joueurActif != null) {
+                labelJoueurActif.setText("Joueur actif: " + joueurActif.getPeuple() +
+                        " (Terrain favori: " + joueurActif.getTerrainFavori() + ")");
+                labelJoueurActif.setForeground(joueurActif == jeu.getJoueur1() ? Color.BLUE : Color.RED);
+            }
+
+            // Afficher le numéro de tour
+            labelNumeroTour.setText("Tour: " + jeu.getNumeroTour() + " / " + jeu.getToursMaximum());
+
+            // Afficher les scores
+            labelScoreJ1.setText("J1 (" + jeu.getJoueur1().getPeuple() + "): " + jeu.getJoueur1().getScore() + " pts");
+            labelScoreJ2.setText("J2 (" + jeu.getJoueur2().getPeuple() + "): " + jeu.getJoueur2().getScore() + " pts");
+        }
+    }
+
     @Override
     public void update(Observable o, Object arg) {
 
@@ -177,6 +233,7 @@ public class VueControleur extends JFrame implements Observer {
             @Override
             public void run() {
                 mettreAJourAffichage();
+                mettreAJourInformationsTour();  // Étape 4 : Mettre à jour aussi les infos de tour
             }
         });
 
