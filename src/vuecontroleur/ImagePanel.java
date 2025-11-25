@@ -7,6 +7,8 @@ public class ImagePanel extends JPanel {
     private Image imgBackground;
     private Image imgFront;
     private int nombreUnites = 0;  // Nombre d'unités à afficher
+    private boolean accessible = false;  // Étape 5 : Indique si la case est accessible
+    private boolean selectionnee = false;  // Étape 5 : Indique si la case est sélectionnée
 
     public void setBackground(Image _imgBackground) {
         imgBackground = _imgBackground;
@@ -21,13 +23,39 @@ public class ImagePanel extends JPanel {
         repaint();  // Forcer le redessin après changement
     }
 
+    // Étape 5 : Getters et setters pour l'affichage des cases accessibles
+    public void setAccessible(boolean accessible) {
+        this.accessible = accessible;
+        repaint();
+    }
+
+    public void setSelectionnee(boolean selectionnee) {
+        this.selectionnee = selectionnee;
+        repaint();
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
         Graphics2D g2d = (Graphics2D) g.create();
 
-        // cadre
-        g2d.drawRoundRect(1, 1, getWidth()-2, getHeight()-2, 1, 1);
+        // Étape 5 : Afficher la bordure selon l'état de la case
+        if (selectionnee) {
+            // Case sélectionnée : bordure verte épaisse
+            g2d.setColor(Color.GREEN);
+            g2d.setStroke(new BasicStroke(4));
+            g2d.drawRoundRect(2, 2, getWidth()-4, getHeight()-4, 1, 1);
+        } else if (accessible) {
+            // Case accessible : bordure verte fine
+            g2d.setColor(Color.GREEN);
+            g2d.setStroke(new BasicStroke(2));
+            g2d.drawRoundRect(2, 2, getWidth()-4, getHeight()-4, 1, 1);
+        } else {
+            // Case normale : bordure noire fine
+            g2d.setColor(Color.BLACK);
+            g2d.setStroke(new BasicStroke(1));
+            g2d.drawRoundRect(1, 1, getWidth()-2, getHeight()-2, 1, 1);
+        }
 
         if (imgBackground != null) {
             g2d.drawImage(imgBackground, 2, 2, getWidth()-4, getHeight()-4, this);

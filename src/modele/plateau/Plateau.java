@@ -7,8 +7,8 @@ package modele.plateau;
 
 
 import modele.jeu.Elfes;
-import modele.jeu.Unites;
 import modele.jeu.Joueur;
+import modele.jeu.Unites;
 
 import java.awt.Point;
 import java.util.ArrayList;
@@ -82,12 +82,146 @@ public class Plateau extends Observable {
         c.ajouterUnite(u);
     }
 
+    // Étape 5 : Méthode publique pour notifier les changements (car setChanged() est protected)
+    public void notifierChangement() {
+        setChanged();
+        notifyObservers();
+    }
+
     public void deplacerUnite(Case c1, Case c2) {
         if (c1.u != null && c1.getNombreUnites() > 0) {
             c1.u.allerSurCase(c2);
             setChanged();
             notifyObservers();
         }
+    }
+
+    // Étape 5 : Méthodes de validation des déplacements
+
+    /**
+     * Vérifie si deux cases sont adjacentes (4 directions : haut, bas, gauche, droite)
+     * @param c1 Première case
+     * @param c2 Deuxième case
+     * @return true si les cases sont adjacentes, false sinon
+     */
+    public boolean sontAdjacentes(Case c1, Case c2) {
+        Point p1 = map.get(c1);
+        Point p2 = map.get(c2);
+
+        if (p1 == null || p2 == null) {
+            return false;
+        }
+
+        // Vérifier si les cases sont adjacentes (différence de 1 en x OU en y, mais pas les deux)
+        int diffX = Math.abs(p1.x - p2.x);
+        int diffY = Math.abs(p1.y - p2.y);
+
+        return (diffX == 1 && diffY == 0) || (diffX == 0 && diffY == 1);
+    }
+
+    /**
+     * Vérifie si une case contient au moins une unité du joueur spécifié
+     * @param c La case à vérifier
+     * @param joueur Le joueur à vérifier
+     * @return true si la case contient une unité du joueur, false sinon
+     */
+    public boolean contientUniteDuJoueur(Case c, Joueur joueur) {
+        if (c == null || c.getNombreUnites() == 0) {
+            return false;
+        }
+
+        Unites u = c.getUnites();
+        return u != null && u.getProprietaire() == joueur;
+    }
+
+    /**
+     * Vérifie si une case peut être occupée par une unité du joueur spécifié
+     * Une case ne peut pas être occupée si elle contient déjà une unité du même joueur
+     * @param c La case à vérifier
+     * @param joueur Le joueur qui veut occuper la case
+     * @return true si la case peut être occupée, false sinon
+     */
+    public boolean peutEtreOccupee(Case c, Joueur joueur) {
+        if (c == null) {
+            return false;
+        }
+
+        // Si la case est vide, elle peut être occupée
+        if (c.getNombreUnites() == 0) {
+            return true;
+        }
+
+        // Si la case contient une unité d'un autre joueur, elle peut être occupée (attaque)
+        Unites u = c.getUnites();
+        if (u != null && u.getProprietaire() != joueur) {
+            return true;
+        }
+
+        // Si la case contient une unité du même joueur, elle ne peut pas être occupée
+        return false;
+    }
+
+    /**
+     * Calcule la distance entre deux cases (nombre de cases adjacentes à traverser)
+     * @param c1 Première case
+     * @param c2 Deuxième case
+     * @return La distance en nombre de cases (distance de Manhattan)
+     */
+    public int distanceEntreCases(Case c1, Case c2) {
+        Point p1 = map.get(c1);
+        Point p2 = map.get(c2);
+
+        if (p1 == null || p2 == null) {
+            return Integer.MAX_VALUE;  // Distance infinie si les cases n'existent pas
+        }
+
+        // Distance de Manhattan (somme des différences en x et y)
+        return Math.abs(p1.x - p2.x) + Math.abs(p1.y - p2.y);
+    }
+
+    /**
+     * Retourne toutes les cases accessibles depuis une case donnée pour une unité
+     * @param caseDepart La case de départ
+     * @param unite L'unité qui veut se déplacer
+     * @return Liste des cases accessibles (adjacentes et dans la portée de mouvement)
+     */
+    public java.util.List<Case> getCasesAccessibles(Case caseDepart, Unites unite) {
+        java.util.List<Case> casesAccessibles = new java.util.ArrayList<>();
+
+        if (caseDepart == null || unite == null) {
+            return casesAccessibles;
+        }
+
+        Point pDepart = map.get(caseDepart);
+        if (pDepart == null) {
+            return casesAccessibles;
+        }
+
+        int porteeMouvement = unite.getMouvement();
+        Joueur proprietaire = unite.getProprietaire();
+
+        // Parcourir toutes les cases du plateau
+        for (int x = 0; x < SIZE_X; x++) {
+            for (int y = 0; y < SIZE_Y; y++) {
+                Case c = grilleCases[x][y];
+                if (c == null || c == caseDepart) {
+                    continue;  // Ignorer la case de départ
+                }
+
+                // Vérifier si la case est dans la portée de mouvement
+                int distance = distanceEntreCases(caseDepart, c);
+                if (distance > porteeMouvement) {
+                    continue;  // Trop loin
+                }
+
+                // Vérifier si la case peut être occupée (pas d'unité du même joueur)
+                if (peutEtreOccupee(c, proprietaire)) {
+                    casesAccessibles.add(c);
+                }
+            }
+        }
+
+        return casesAccessibles;
     }
 
 
@@ -105,8 +239,11 @@ public class Plateau extends Observable {
         }
         return retour;
     }
-    /// //////////////////ici just pour le test a changer apres le bon positionnement des unité//////////
 
+    /**
+     * Place quelques unités dans les coins pour tester l'étape 3 (empilement)
+     * ⚠️ C'EST UN TEST - Peut être supprimé plus tard
+     */
     public void placerUnitesInitiales(Joueur j1, Joueur j2) {
         // Coin supérieur gauche (Joueur 1) - Case (0,0)
         Elfes unite1_j1 = new Elfes(this);
@@ -139,8 +276,5 @@ public class Plateau extends Observable {
         setChanged();
         notifyObservers();
     }
-    /// //////////////////////////////
+
 }
-
-
-/// ////////////////////////////

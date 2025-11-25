@@ -3,6 +3,7 @@ package vuecontroleur;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.Point;
 import java.util.Observable;
 import java.util.Observer;
 import javax.swing.*;
@@ -31,6 +32,9 @@ public class VueControleur extends JFrame implements Observer {
     private static final int pxCase = 100; // nombre de pixel par case
     // icones affichées dans la grille
     private Image icoElfes;
+    // Étape 5 : Images d'unités par joueur (couleurs différentes)
+    private Image icoUniteJ1;  // Image pour le joueur 1
+    private Image icoUniteJ2;  // Image pour le joueur 2
     // Images des biomes
     private Image icoDesert;
     private Image icoForet;
@@ -40,6 +44,8 @@ public class VueControleur extends JFrame implements Observer {
     private JComponent grilleIP;
     private Case caseClic1; // mémorisation des cases cliquées
     private Case caseClic2;
+    private Case caseSelectionnee;  // Étape 5 : Case actuellement sélectionnée
+    private java.util.List<Case> casesAccessibles;  // Étape 5 : Liste des cases accessibles
 
     // Étape 4 : Composants pour l'affichage des informations de tour
     private JPanel panelInfo;  // Panneau d'information en haut
@@ -81,6 +87,10 @@ public class VueControleur extends JFrame implements Observer {
 
         // Chargement des images d'unités
         icoElfes = new ImageIcon("./data/units/unit_red.png").getImage();
+
+        // Étape 5 : Charger des images différentes pour chaque joueur
+        icoUniteJ1 = new ImageIcon("./data/units/unit_blue.png").getImage();   // Joueur 1 = Bleu
+        icoUniteJ2 = new ImageIcon("./data/units/unit_red.png").getImage();    // Joueur 2 = Rouge
     }
 
 
@@ -131,16 +141,39 @@ public class VueControleur extends JFrame implements Observer {
                 iP.addMouseListener(new MouseAdapter() {
                     @Override
                     public void mouseClicked(MouseEvent e) {
+                        Case caseCliquee = plateau.getCases()[xx][yy];
 
+                        // Étape 5 : Gestion de la sélection et du déplacement
                         if (caseClic1 == null) {
-                            caseClic1 = plateau.getCases()[xx][yy];
+                            // Premier clic : sélectionner une case
+                            caseClic1 = caseCliquee;
+                            caseSelectionnee = caseClic1;
+
+                            // Obtenir les cases accessibles depuis cette case
+                            casesAccessibles = jeu.getCasesAccessibles(caseClic1);
+
+                            // Mettre à jour l'affichage pour montrer les cases accessibles
+                            mettreAJourAffichage();
                         } else {
-                            caseClic2 = plateau.getCases()[xx][yy];
-                            jeu.envoyerCoup(new Coup(caseClic1, caseClic2));
+                            // Deuxième clic : déplacer vers cette case
+                            caseClic2 = caseCliquee;
+
+                            // Vérifier si la case d'arrivée est accessible
+                            if (casesAccessibles.contains(caseClic2)) {
+                                jeu.envoyerCoup(new Coup(caseClic1, caseClic2));
+                            } else {
+                                System.out.println("Case non accessible !");
+                            }
+
+                            // Réinitialiser la sélection
                             caseClic1 = null;
                             caseClic2 = null;
-                        }
+                            caseSelectionnee = null;
+                            casesAccessibles = new java.util.ArrayList<>();
 
+                            // Mettre à jour l'affichage
+                            mettreAJourAffichage();
+                        }
                     }
                 });
 
@@ -157,7 +190,6 @@ public class VueControleur extends JFrame implements Observer {
      * Il y a une grille du côté du modèle ( jeu.getGrille() ) et une grille du côté de la vue (tabIP)
      */
     private void mettreAJourAffichage() {
-
 
         for (int x = 0; x < sizeX; x++) {
             for (int y = 0; y < sizeY; y++) {
@@ -183,25 +215,63 @@ public class VueControleur extends JFrame implements Observer {
                         tabIP[x][y].setBackground(imageBiome);
                     }
 
-                    // Réinitialiser l'unité
+                    // Étape 5 : Réinitialiser les états d'affichage
                     tabIP[x][y].setFront(null);
-                    tabIP[x][y].setNombreUnites(0);  // Réinitialiser le compteur
+                    tabIP[x][y].setNombreUnites(0);
+                    tabIP[x][y].setAccessible(false);
+                    tabIP[x][y].setSelectionnee(false);
 
                     // Afficher l'unité si présente
                     Unites u = c.getUnites();
-                    int nombreUnites = c.getNombreUnites();  // Lecture du nombre d'unités (frontend)
+                    int nombreUnites = c.getNombreUnites();
 
                     if (u instanceof Elfes && nombreUnites > 0) {
-                        tabIP[x][y].setFront(icoElfes);
-                        tabIP[x][y].setNombreUnites(nombreUnites);  // Passer le nombre d'unités pour affichage
+                        // Étape 5 : Afficher une couleur différente selon le propriétaire
+                        Joueur proprietaire = u.getProprietaire();
+                        if (proprietaire == jeu.getJoueur1()) {
+                            tabIP[x][y].setFront(icoUniteJ1);  // Joueur 1 = Bleu
+                        } else if (proprietaire == jeu.getJoueur2()) {
+                            tabIP[x][y].setFront(icoUniteJ2);  // Joueur 2 = Rouge
+                        } else {
+                            tabIP[x][y].setFront(icoElfes);  // Par défaut
+                        }
+                        tabIP[x][y].setNombreUnites(nombreUnites);
                     }
                 }
-
             }
         }
+
+        // Étape 5 : Afficher la case sélectionnée et les cases accessibles
+        if (caseSelectionnee != null) {
+            Point pSelectionnee = getPositionCase(caseSelectionnee);
+            if (pSelectionnee != null) {
+                tabIP[pSelectionnee.x][pSelectionnee.y].setSelectionnee(true);
+            }
+        }
+
+        if (casesAccessibles != null) {
+            for (Case c : casesAccessibles) {
+                Point p = getPositionCase(c);
+                if (p != null) {
+                    tabIP[p.x][p.y].setAccessible(true);
+                }
+            }
+        }
+
         grilleIP.repaint();
+    }
 
-
+    // Étape 5 : Méthode utilitaire pour obtenir la position d'une case
+    private Point getPositionCase(Case c) {
+        Case[][] cases = plateau.getCases();
+        for (int x = 0; x < cases.length; x++) {
+            for (int y = 0; y < cases[x].length; y++) {
+                if (cases[x][y] == c) {
+                    return new Point(x, y);
+                }
+            }
+        }
+        return null;
     }
 
     /**
