@@ -70,9 +70,6 @@ public class Plateau extends Observable {
     public void initialiser() {
 
 
-        Elfes c = new Elfes(this);
-        c.allerSurCase(grilleCases[4][7]);
-
         setChanged();
         notifyObservers();
 
@@ -89,8 +86,8 @@ public class Plateau extends Observable {
     }
 
     public void deplacerUnite(Case c1, Case c2) {
-        if (c1.u != null && c1.getNombreUnites() > 0) {
-            c1.u.allerSurCase(c2);
+        if (c1.u != null && !c1.getUnites().isEmpty()) {
+            c1.u.pop().allerSurCase(c2);
             setChanged();
             notifyObservers();
         }
@@ -126,11 +123,11 @@ public class Plateau extends Observable {
      * @return true si la case contient une unité du joueur, false sinon
      */
     public boolean contientUniteDuJoueur(Case c, Joueur joueur) {
-        if (c == null || c.getNombreUnites() == 0) {
+        if (c == null || c.getUnites().isEmpty()) {
             return false;
         }
 
-        Unites u = c.getUnites();
+        Unites u = c.getUnites().peek();
         return u != null && u.getProprietaire() == joueur;
     }
 
@@ -147,18 +144,18 @@ public class Plateau extends Observable {
         }
 
         // Si la case est vide, elle peut être occupée
-        if (c.getNombreUnites() == 0) {
+        if (c.getUnites().isEmpty()) {
             return true;
         }
 
         // Si la case contient une unité d'un autre joueur, elle peut être occupée (attaque)
-        Unites u = c.getUnites();
+        Unites u = c.getUnites().peek();
         if (u != null && u.getProprietaire() != joueur) {
             return true;
         }
 
-        // Si la case contient une unité du même joueur, elle ne peut pas être occupée
-        return false;
+        // Si la case contient une unité du même joueur, elle peut être occupée (empilation)
+        return true;
     }
 
     /**
@@ -269,8 +266,8 @@ public class Plateau extends Observable {
 
         // Afficher dans la console pour vérifier
         System.out.println("\n=== PLACEMENT DES UNITÉS (Test Étape 3) ===");
-        System.out.println("Case (0,0) - Joueur 1: " + grilleCases[0][0].getNombreUnites() + " unités");
-        System.out.println("Case (7,7) - Joueur 2: " + grilleCases[7][7].getNombreUnites() + " unités");
+        System.out.println("Case (0,0) - Joueur 1: " + grilleCases[0][0].getUnites().size() + " unités");
+        System.out.println("Case (7,7) - Joueur 2: " + grilleCases[7][7].getUnites().size() + " unités");
         System.out.println("==========================================\n");
 
         setChanged();

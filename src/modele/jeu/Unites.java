@@ -6,7 +6,7 @@ import modele.plateau.Plateau;
 /**
  * Entités amenées à bouger
  */
-public abstract class Unites {
+public class Unites {
 
     protected Case c;
     protected Plateau plateau;
@@ -43,19 +43,18 @@ public abstract class Unites {
         dejaJoueeCeTour = false;
     }
 
-    public void quitterCase() {
-        if (c != null) {
-            c.quitterLaCase();
-            c = null;
-        }
-    }
     public void allerSurCase(Case _c) {
         if (c != null) {
-            quitterCase();
-
         }
-        c = _c;
-        plateau.arriverCase(c, this);
+        if(c != null) {
+            c = _c;
+            plateau.arriverCase(c, this);
+        }else{
+            Unites u = new Unites(plateau);
+            u.proprietaire = proprietaire;
+            u.dejaJoueeCeTour = true;
+            plateau.arriverCase(_c, u);
+        }
     }
 
     // Étape 5 : Assigner une case sans incrémenter le compteur (pour les références)

@@ -3,6 +3,7 @@ package modele.jeu;
 import modele.plateau.Plateau;
 import modele.plateau.Case;
 import java.util.Observable;
+import java.util.Stack;
 
 public class Jeu extends Thread{
     // Étape 4 : Observable interne pour notifier les changements de tour
@@ -50,6 +51,7 @@ public class Jeu extends Thread{
 
         // Placer quelques unités dans les coins pour tester l'étape 3
         plateau.placerUnitesInitiales(j1, j2);
+        reinitialiserUnitesJouees();
 
         start();  // Démarrer le thread (hérite de Thread)
 
@@ -82,76 +84,28 @@ public class Jeu extends Thread{
         // Étape 5 : Valider le coup avant de l'appliquer
         if (validerCoup(coup)) {
             // Obtenir la référence de l'unité sur la case de départ
-            Unites uniteRef = coup.dep.getUnites();
+            Stack<Unites> uniteRef = coup.dep.getUnites();
 
-            if (uniteRef == null || coup.dep.getNombreUnites() == 0) {
+            if (uniteRef.isEmpty()) {
                 System.out.println("Erreur : Aucune unité disponible sur cette case");
                 return;
             }
 
             // Vérifier si l'unité référencée peut être déplacée (elle n'est pas jouée)
-            boolean peutDeplacerUniteRef = !uniteRef.isDejaJoueeCeTour();
+            boolean peutDeplacerUniteRef = !uniteRef.peek().isDejaJoueeCeTour();
 
             // Vérifier si la case d'arrivée a déjà une unité du même propriétaire
-            Unites uniteArrivee = coup.arr.getUnites();
+            Stack<Unites> uniteArrivee = coup.arr.getUnites();
             boolean memeProprietaire = (uniteArrivee != null &&
-                    uniteArrivee.getProprietaire() == uniteRef.getProprietaire());
+                    uniteArrivee.peek().getProprietaire() == uniteRef.peek().getProprietaire());
 
             if (peutDeplacerUniteRef) {
                 // L'unité référencée n'est pas jouée : on la déplace physiquement
                 // Incrémenter le compteur d'unités déplacées AVANT de déplacer l'unité
-                coup.dep.incrementerUnitesDeplacees();
-
-                if (memeProprietaire) {
-                    // La case d'arrivée a déjà une unité du même propriétaire : juste incrémenter le compteur
-                    coup.arr.incrementerUnites();
-                    // L'unité réelle quitte sa case (quitterCase() décrémente automatiquement)
-                    uniteRef.quitterCase();
-                } else {
-                    // La case d'arrivée est vide ou a une unité d'un autre propriétaire
-                    // Déplacer l'unité réelle normalement (allerSurCase() gère les compteurs)
-                    uniteRef.allerSurCase(coup.arr);
-                }
-                uniteRef.setDejaJoueeCeTour(true);
+                Unites u = uniteRef.pop();
+                u.allerSurCase(coup.arr);
+                u.setDejaJoueeCeTour(true);
             }
-            // Sinon, l'unité référencée est déjà jouée mais il reste d'autres unités
-            // On simule le déplacement en manipulant uniquement les compteurs
-            else {
-                // Décrémenter le compteur de la case de départ (une unité part)
-                coup.dep.decrementerUnites();
-                // Incrémenter le compteur d'unités déplacées depuis cette case
-                coup.dep.incrementerUnitesDeplacees();
-
-                if (memeProprietaire) {
-                    // La case d'arrivée a déjà une unité du même propriétaire : juste incrémenter le compteur
-                    coup.arr.incrementerUnites();
-                } else {
-                    // La case d'arrivée est vide : créer une nouvelle unité réelle
-                    // (seulement si la case est vraiment vide, sinon on incrémente juste le compteur)
-                    if (uniteArrivee == null) {
-                        Unites nouvelleUnite = new Elfes(plateau);
-                        nouvelleUnite.setProprietaire(uniteRef.getProprietaire());
-                        nouvelleUnite.setMouvement(uniteRef.getMouvement());
-                        nouvelleUnite.setDejaJoueeCeTour(true);  // Marquer comme jouée
-                        nouvelleUnite.allerSurCase(coup.arr);
-                    } else {
-                        // La case d'arrivée a une unité d'un autre propriétaire : on ne peut pas la déplacer ici
-                        // (normalement, validerCoup() devrait avoir rejeté ce cas)
-                        System.out.println("Erreur : Case d'arrivée occupée par un autre propriétaire");
-                        // Annuler la décrémentation et le compteur
-                        coup.dep.incrementerUnites();
-                        coup.dep.decrementerUnitesDeplacees();
-                        return;
-                    }
-                }
-            }
-
-            // IMPORTANT : On ne crée PAS une nouvelle unité non jouée pour la référence
-            // car cela permettrait de la déplacer à nouveau dans le même tour
-            // La référence reste vers l'unité originale (qui est jouée), et on utilise
-            // le compteur unitesDeplaceesCeTour pour savoir combien d'unités ont été déplacées
-
-            // Notifier le plateau des changements
             plateau.notifierChangement();
         } else {
             System.out.println("Coup invalide !");
@@ -183,7 +137,7 @@ public class Jeu extends Thread{
         }
 
         // Utiliser l'unité référencée pour les vérifications suivantes
-        Unites unite = coup.dep.getUnites();
+        Unites unite = coup.dep.getUnites().peek();
         if (unite == null) {
             return false;
         }
@@ -192,17 +146,13 @@ public class Jeu extends Thread{
         // Si l'unité référencée est jouée, on ne peut la déplacer que si c'est une unité virtuelle
         // (c'est-à-dire qu'il reste d'autres unités non jouées sur la case)
         if (unite.isDejaJoueeCeTour()) {
-            // L'unité référencée est jouée, vérifier s'il reste des unités non déplacées
-            int unitesNonDeplacees = coup.dep.getNombreUnites() - coup.dep.getUnitesDeplaceesCeTour();
-            if (unitesNonDeplacees <= 0) {
-                System.out.println("Erreur : Toutes les unités de cette case ont déjà été déplacées ce tour");
-                return false;
-            }
+            System.out.println("Erreur : Toutes les unités de cette case ont déjà été déplacées ce tour");
+            return false;
         }
 
         // 2c. IMPORTANT : Vérifier aussi si on essaie de déplacer vers une case qui contient une unité déjà jouée
         // Si la case d'arrivée a une unité du même joueur qui est déjà jouée, on ne peut pas la déplacer
-        Unites uniteArrivee = coup.arr.getUnites();
+        Unites uniteArrivee = coup.arr.getUnites().peek();
         if (uniteArrivee != null && uniteArrivee.getProprietaire() == joueurActif && uniteArrivee.isDejaJoueeCeTour()) {
             System.out.println("Erreur : La case d'arrivée contient une unité qui a déjà été déplacée ce tour");
             return false;
@@ -318,7 +268,7 @@ public class Jeu extends Thread{
         }
 
         // Utiliser l'unité référencée pour calculer les cases accessibles
-        Unites uniteRef = caseDepart.getUnites();
+        Unites uniteRef = caseDepart.getUnites().peek();
         if (uniteRef == null) {
             return new java.util.ArrayList<>();
         }
@@ -326,6 +276,20 @@ public class Jeu extends Thread{
         // Utiliser l'unité référencée pour calculer les cases accessibles
         // (toutes les unités du même type ont la même portée de mouvement)
         return plateau.getCasesAccessibles(caseDepart, uniteRef);
+    }
+
+    /**
+     * Compte les points gagner par le joueur via la mechanique de terrain favorie
+     */
+    public void calculerPointsTerrainFavori(Joueur ja){
+        Case[][] cases = plateau.getCases();
+        for (int i = 0; i < plateau.SIZE_X; i++) {
+            for (int j = 0; j < plateau.SIZE_Y; j++) {
+                if(getPlateau().contientUniteDuJoueur(cases[i][j], ja) && ja.getTerrainFavori() == cases[i][j].getBiome()){
+                    ja.setScore(ja.getScore() + cases[i][j].getUnites().size());
+                }
+            }
+        }
     }
 
     /**
@@ -349,7 +313,7 @@ public class Jeu extends Thread{
         reinitialiserUnitesJouees();
 
         // Calculer les points du joueur actif (étape 7 - à implémenter plus tard)
-        // calculerPointsTerrainFavori(joueurActif);
+        calculerPointsTerrainFavori(joueurActif);
 
         // Passer au joueur suivant
         if (joueurActif == j1) {
@@ -376,11 +340,10 @@ public class Jeu extends Thread{
             for (int y = 0; y < cases[x].length; y++) {
                 Case c = cases[x][y];
                 if (c != null && c.getUnites() != null) {
-                    c.getUnites().reinitialiserTour();
-                }
-                // Étape 5 : Réinitialiser aussi le compteur d'unités déplacées pour cette case
-                if (c != null) {
-                    c.reinitialiserUnitesDeplacees();
+                    Stack<Unites> unites = c.getUnites();
+                    for(Unites u : unites) {
+                        u.reinitialiserTour();
+                    }
                 }
             }
         }
