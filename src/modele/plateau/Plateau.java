@@ -52,7 +52,7 @@ public class Plateau extends Observable {
             }
         }
 
-        // Mélanger aléatoirement la liste pour une distribution équitable mais aléatoire
+
         Collections.shuffle(listeBiomes, random);
 
         // Assigner les biomes aux cases
@@ -82,7 +82,7 @@ public class Plateau extends Observable {
         c.ajouterUnite(u);
     }
 
-    // Étape 5 : Méthode publique pour notifier les changements (car setChanged() est protected)
+    //
     public void notifierChangement() {
         setChanged();
         notifyObservers();
@@ -99,7 +99,7 @@ public class Plateau extends Observable {
         }
     }
 
-    // Étape 5 : Méthodes de validation des déplacements
+    //
 
     /**
      * Vérifie si deux cases sont adjacentes (4 directions : haut, bas, gauche, droite)
@@ -176,7 +176,7 @@ public class Plateau extends Observable {
             return Integer.MAX_VALUE;  // Distance infinie si les cases n'existent pas
         }
 
-        // Distance de Manhattan (somme des différences en x et y)
+        // Distance  (somme des différences en x et y)
         return Math.abs(p1.x - p2.x) + Math.abs(p1.y - p2.y);
     }
 
@@ -201,7 +201,7 @@ public class Plateau extends Observable {
         int porteeMouvement = unite.getMouvement();
         Joueur proprietaire = unite.getProprietaire();
 
-        // Parcourir toutes les cases du plateau
+        // Parcourir toutes les cases
         for (int x = 0; x < SIZE_X; x++) {
             for (int y = 0; y < SIZE_Y; y++) {
                 Case c = grilleCases[x][y];
@@ -225,6 +225,45 @@ public class Plateau extends Observable {
         return casesAccessibles;
     }
 
+    // Étape 6 : Trouver les cases qu'on peut attaquer depuis une case donnée
+
+    public java.util.List<Case> getCasesAttaquables(Case caseDepart, Joueur attaquant) {
+        java.util.List<Case> casesAttaquables = new java.util.ArrayList<>();
+
+        if (caseDepart == null || attaquant == null) {
+            System.out.println("DEBUG getCasesAttaquables: caseDepart ou attaquant est null");
+            return casesAttaquables;  //
+        }
+
+        // On parcourt toutes les cases du plateau pour trouver celles adjacentes
+        for (int x = 0; x < SIZE_X; x++) {
+            for (int y = 0; y < SIZE_Y; y++) {
+                Case c = grilleCases[x][y];
+                if (c == null || c == caseDepart) {
+                    continue;  // On skip la case de départ
+                }
+
+                // Vérifier si la case est adjacente
+                if (!sontAdjacentes(caseDepart, c)) {
+                    continue;  //
+                }
+
+                // Vérifier si y a des unités ennemies sur cette case
+                if (c.getNombreUnites() > 0) {
+                    // Si la case contient des unités d'un autre joueur, on peut l'attaquer
+                    if (!c.contientUniteDuJoueur(attaquant)) {
+                        casesAttaquables.add(c);
+                        System.out.println("DEBUG: Case attaquable trouvée à (" + x + "," + y + ") avec " +
+                                c.getNombreUnites() + " unités ennemies");
+                    }
+                }
+            }
+        }
+
+        System.out.println("DEBUG getCasesAttaquables: Total = " + casesAttaquables.size());
+        return casesAttaquables;
+    }
+
 
     /** Indique si p est contenu dans la grille
      */
@@ -242,36 +281,37 @@ public class Plateau extends Observable {
     }
 
     /**
-     * Place quelques unités dans les coins pour tester l'étape 3 (empilement)
-     * ⚠️ C'EST UN TEST - Peut être supprimé plus tard
+     *
+     *
      */
     public void placerUnitesInitiales(Joueur j1, Joueur j2) {
-        // Coin supérieur gauche (Joueur 1) - Case (0,0)
+        // Joueur 1 - Case (3,3) avec 3 unités
         Elfes unite1_j1 = new Elfes(this);
         unite1_j1.setProprietaire(j1);
-        unite1_j1.allerSurCase(grilleCases[0][0]);
+        unite1_j1.allerSurCase(grilleCases[3][3]);
 
         Elfes unite2_j1 = new Elfes(this);
         unite2_j1.setProprietaire(j1);
-        unite2_j1.allerSurCase(grilleCases[0][0]);  // Empilement
+        unite2_j1.allerSurCase(grilleCases[3][3]);  // Empilement
 
         Elfes unite3_j1 = new Elfes(this);
         unite3_j1.setProprietaire(j1);
-        unite3_j1.allerSurCase(grilleCases[0][0]);  // Empilement
+        unite3_j1.allerSurCase(grilleCases[3][3]);  // Empilement
 
-        // Coin inférieur droit (Joueur 2) - Case (7,7)
+        // Joueur 2 - Case (4,3) avec 2 unités (adjacente à (3,3) pour tester les attaques)
         Elfes unite1_j2 = new Elfes(this);
         unite1_j2.setProprietaire(j2);
-        unite1_j2.allerSurCase(grilleCases[7][7]);
+        unite1_j2.allerSurCase(grilleCases[4][3]);
 
         Elfes unite2_j2 = new Elfes(this);
         unite2_j2.setProprietaire(j2);
-        unite2_j2.allerSurCase(grilleCases[7][7]);  // Empilement
+        unite2_j2.allerSurCase(grilleCases[4][3]);  // Empilement
 
-        // Afficher dans la console pour vérifier
-        System.out.println("\n=== PLACEMENT DES UNITÉS (Test Étape 3) ===");
-        System.out.println("Case (0,0) - Joueur 1: " + grilleCases[0][0].getNombreUnites() + " unités");
-        System.out.println("Case (7,7) - Joueur 2: " + grilleCases[7][7].getNombreUnites() + " unités");
+        // Afficher dans la console pour
+        System.out.println("\n=== PLACEMENT DES UNITÉS (Test Étape 3 et 6) ===");
+        System.out.println("Case (3,3) - Joueur 1: " + grilleCases[3][3].getNombreUnites() + " unités");
+        System.out.println("Case (4,3) - Joueur 2: " + grilleCases[4][3].getNombreUnites() + " unités");
+        System.out.println("Les unités sont adjacentes - vous pouvez tester les attaques !");
         System.out.println("==========================================\n");
 
         setChanged();

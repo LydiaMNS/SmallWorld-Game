@@ -45,7 +45,10 @@ public class VueControleur extends JFrame implements Observer {
     private Case caseClic1; // mémorisation des cases cliquées
     private Case caseClic2;
     private Case caseSelectionnee;  // Étape 5 : Case actuellement sélectionnée
+    private Unites uniteSelectionnee;  // Étape 6 : Unité actuellement sélectionnée (pour gérer déplacement puis attaque)
     private java.util.List<Case> casesAccessibles;  // Étape 5 : Liste des cases accessibles
+    private java.util.List<Case> casesAttaquables = new java.util.ArrayList<>();  // Étape 6 : Liste des cases qu'on peut attaquer
+    private boolean uniteADeplacee = false;  // Étape 6 : Indique si l'unité sélectionnée a déjà été déplacée
 
     // Étape 4 : Composants pour l'affichage des informations de tour
     private JPanel panelInfo;  // Panneau d'information en haut
@@ -143,36 +146,82 @@ public class VueControleur extends JFrame implements Observer {
                     public void mouseClicked(MouseEvent e) {
                         Case caseCliquee = plateau.getCases()[xx][yy];
 
-                        // Étape 5 : Gestion de la sélection et du déplacement
+                        // Étape 6 : Gestion selon les règles : déplacement puis attaque possible
                         if (caseClic1 == null) {
-                            // Premier clic : sélectionner une case
-                            caseClic1 = caseCliquee;
-                            caseSelectionnee = caseClic1;
+                            // Premier clic : sélectionner une unité
+                            if (caseCliquee.getNombreUnites() > 0 &&
+                                    caseCliquee.contientUniteDuJoueur(jeu.getJoueurActif())) {
+                                caseClic1 = caseCliquee;
+                                caseSelectionnee = caseClic1;
+                                uniteSelectionnee = caseClic1.getUniteNonJouee();
+                                uniteADeplacee = false;  // Pas encore déplacée
 
-                            // Obtenir les cases accessibles depuis cette case
-                            casesAccessibles = jeu.getCasesAccessibles(caseClic1);
+                                // Obtenir les cases accessibles depuis cette case
+                                casesAccessibles = jeu.getCasesAccessibles(caseClic1);
 
-                            // Mettre à jour l'affichage pour montrer les cases accessibles
-                            mettreAJourAffichage();
-                        } else {
-                            // Deuxième clic : déplacer vers cette case
-                            caseClic2 = caseCliquee;
+                                // Étape 6 : Obtenir aussi les cases attaquables
+                                casesAttaquables = jeu.getCasesAttaquables(caseClic1);
 
-                            // Vérifier si la case d'arrivée est accessible
-                            if (casesAccessibles.contains(caseClic2)) {
-                                jeu.envoyerCoup(new Coup(caseClic1, caseClic2));
-                            } else {
-                                System.out.println("Case non accessible !");
+                                // Debug : afficher le nombre de cases attaquables trouvées
+                                System.out.println("DEBUG: Cases attaquables trouvées: " +
+                                        (casesAttaquables != null ? casesAttaquables.size() : 0));
+
+                                // Mettre à jour l'affichage pour montrer les cases accessibles et attaquables
+                                mettreAJourAffichage();
                             }
+                        } else {
+                            // Deuxième clic ou plus : déplacement ou attaque
 
-                            // Réinitialiser la sélection
-                            caseClic1 = null;
-                            caseClic2 = null;
-                            caseSelectionnee = null;
-                            casesAccessibles = new java.util.ArrayList<>();
+                            // Vérifier si on clique sur une case attaquable (attaque)
+                            if (casesAttaquables != null && casesAttaquables.contains(caseCliquee)) {
+                                // C'est une attaque !
+                                Case caseActuelle = uniteADeplacee ? caseClic2 : caseClic1;
+                                jeu.appliquerAttaque(caseActuelle, caseCliquee);
 
-                            // Mettre à jour l'affichage
-                            mettreAJourAffichage();
+                                // Réinitialiser la sélection après l'attaque
+                                caseClic1 = null;
+                                caseClic2 = null;
+                                caseSelectionnee = null;
+                                uniteSelectionnee = null;
+                                uniteADeplacee = false;
+                                casesAccessibles = new java.util.ArrayList<>();
+                                casesAttaquables = new java.util.ArrayList<>();
+
+                                mettreAJourAffichage();
+                            }
+                            // Vérifier si on clique sur une case accessible (déplacement)
+                            else if (casesAccessibles != null && casesAccessibles.contains(caseCliquee)) {
+                                // C'est un déplacement
+                                Case caseActuelle = uniteADeplacee ? caseClic2 : caseClic1;
+                                jeu.appliquerDeplacement(caseActuelle, caseCliquee);
+
+                                // Mettre à jour la sélection : l'unité est maintenant sur la nouvelle case
+                                caseClic2 = caseCliquee;
+                                caseSelectionnee = caseClic2;
+                                uniteADeplacee = true;  // L'unité a été déplacée
+
+                                // Mettre à jour les cases accessibles (plus de déplacement possible après)
+                                casesAccessibles = new java.util.ArrayList<>();
+
+                                // Mettre à jour les cases attaquables depuis la nouvelle position
+                                casesAttaquables = jeu.getCasesAttaquables(caseClic2);
+
+                                System.out.println("DEBUG: Unité déplacée. Cases attaquables depuis nouvelle position: " +
+                                        (casesAttaquables != null ? casesAttaquables.size() : 0));
+
+                                mettreAJourAffichage();
+                            } else {
+                                // Clic sur une case non valide, réinitialiser
+                                System.out.println("Case non accessible ni attaquable !");
+                                caseClic1 = null;
+                                caseClic2 = null;
+                                caseSelectionnee = null;
+                                uniteSelectionnee = null;
+                                uniteADeplacee = false;
+                                casesAccessibles = new java.util.ArrayList<>();
+                                casesAttaquables = new java.util.ArrayList<>();
+                                mettreAJourAffichage();
+                            }
                         }
                     }
                 });
@@ -220,6 +269,7 @@ public class VueControleur extends JFrame implements Observer {
                     tabIP[x][y].setNombreUnites(0);
                     tabIP[x][y].setAccessible(false);
                     tabIP[x][y].setSelectionnee(false);
+                    tabIP[x][y].setAttaquable(false);  // Étape 6 : Réinitialiser aussi (important !)
 
                     // Afficher l'unité si présente
                     Unites u = c.getUnites();
@@ -256,6 +306,22 @@ public class VueControleur extends JFrame implements Observer {
                     tabIP[p.x][p.y].setAccessible(true);
                 }
             }
+        }
+
+        // Étape 6 : Afficher les cases attaquables (fond rouge/orange)
+        if (casesAttaquables != null) {
+            System.out.println("DEBUG mettreAJourAffichage: Nombre de cases attaquables à afficher = " + casesAttaquables.size());
+            for (Case c : casesAttaquables) {
+                Point p = getPositionCase(c);
+                if (p != null) {
+                    System.out.println("DEBUG mettreAJourAffichage: Affichage case attaquable à (" + p.x + "," + p.y + ")");
+                    tabIP[p.x][p.y].setAttaquable(true);
+                } else {
+                    System.out.println("DEBUG mettreAJourAffichage: ERREUR - Position non trouvée pour case attaquable !");
+                }
+            }
+        } else {
+            System.out.println("DEBUG mettreAJourAffichage: casesAttaquables est NULL !");
         }
 
         grilleIP.repaint();

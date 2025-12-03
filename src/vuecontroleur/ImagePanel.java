@@ -7,8 +7,9 @@ public class ImagePanel extends JPanel {
     private Image imgBackground;
     private Image imgFront;
     private int nombreUnites = 0;  // Nombre d'unités à afficher
-    private boolean accessible = false;  // Étape 5 : Indique si la case est accessible
-    private boolean selectionnee = false;  // Étape 5 : Indique si la case est sélectionnée
+    private boolean accessible = false;  //  Indique si la case est accessible
+    private boolean selectionnee = false;  //  Indique si la case est sélectionnée
+    private boolean attaquable = false;  //  Indique si la case est attaquable (fond rouge/orange)
 
     public void setBackground(Image _imgBackground) {
         imgBackground = _imgBackground;
@@ -20,7 +21,7 @@ public class ImagePanel extends JPanel {
 
     public void setNombreUnites(int nombre) {
         nombreUnites = nombre;
-        repaint();  // Forcer le redessin après changement
+        repaint();
     }
 
     // Étape 5 : Getters et setters pour l'affichage des cases accessibles
@@ -31,6 +32,12 @@ public class ImagePanel extends JPanel {
 
     public void setSelectionnee(boolean selectionnee) {
         this.selectionnee = selectionnee;
+        repaint();
+    }
+
+    // Étape 6 : Getter et setter pour les cases attaquables
+    public void setAttaquable(boolean attaquable) {
+        this.attaquable = attaquable;
         repaint();
     }
 
@@ -57,8 +64,17 @@ public class ImagePanel extends JPanel {
             g2d.drawRoundRect(1, 1, getWidth()-2, getHeight()-2, 1, 1);
         }
 
+        // Dessiner d'abord l'image du biome
         if (imgBackground != null) {
             g2d.drawImage(imgBackground, 2, 2, getWidth()-4, getHeight()-4, this);
+        }
+
+        //  Afficher le fond rouge/orange si la case est attaquable (APRÈS le biome pour être visible)
+        if (attaquable) {
+
+            g2d.setColor(new Color(255, 100, 100, 180));
+            g2d.fillRoundRect(2, 2, getWidth()-4, getHeight()-4, 1, 1);
+            System.out.println("DEBUG ImagePanel: Affichage fond rouge/orange pour case attaquable");
         }
 
         if (imgFront != null) {
@@ -81,7 +97,7 @@ public class ImagePanel extends JPanel {
             g2d.setColor(Color.BLACK);
             g2d.fillRect(x - 4, y - textHeight + 2, textWidth + 8, textHeight + 4);
 
-            // Dessiner le texte en blanc
+
             g2d.setColor(Color.WHITE);
             g2d.drawString(texte, x, y);
         }

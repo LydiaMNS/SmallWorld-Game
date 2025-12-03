@@ -59,9 +59,9 @@ public class Case {
             return false;
         }
 
-        // Vérifier s'il existe au moins une unité non jouée
+        // Étape 6 : Vérifier s'il existe au moins une unité non jouée ET non déplacée
         for (Unites unite : unites) {
-            if (!unite.isDejaJoueeCeTour()) {
+            if (!unite.isDejaJoueeCeTour() && !unite.isDejaDeplaceeCeTour()) {
                 return true;
             }
         }
@@ -69,7 +69,7 @@ public class Case {
         return false;
     }
 
-    // Étape 5 : Obtenir une unité non jouée (pour le déplacement)
+    //  Obtenir une unité non jouée (pour l'attaque - peut être déplacée)
     public Unites getUniteNonJouee() {
         for (Unites unite : unites) {
             if (!unite.isDejaJoueeCeTour()) {
@@ -79,7 +79,17 @@ public class Case {
         return null;  // Toutes les unités ont été jouées
     }
 
-    // Étape 5 : Obtenir le nombre d'unités non jouées sur cette case
+    // : Obtenir une unité non déplacée (pour le déplacement uniquement)
+    public Unites getUniteNonDeplacee() {
+        for (Unites unite : unites) {
+            if (!unite.isDejaJoueeCeTour() && !unite.isDejaDeplaceeCeTour()) {
+                return unite;
+            }
+        }
+        return null;  // Toutes les unités ont été déplacées ou jouées
+    }
+
+    //  Obtenir le nombre d'unités non jouées sur cette case
     public int getNombreUnitesNonJouees() {
         int count = 0;
         for (Unites unite : unites) {
@@ -90,7 +100,7 @@ public class Case {
         return count;
     }
 
-    // Étape 5 : Vérifier si la case contient une unité du joueur spécifié
+    //   Vérifier si la case contient une unité du joueur spécifié
     public boolean contientUniteDuJoueur(Joueur joueur) {
         for (Unites unite : unites) {
             if (unite.getProprietaire() == joueur) {
@@ -100,7 +110,7 @@ public class Case {
         return false;
     }
 
-    // Étape 5 : Obtenir une unité du joueur spécifié (pour vérifier le propriétaire)
+    //  Obtenir une unité du joueur spécifié (pour vérifier le propriétaire)
     public Unites getUniteDuJoueur(Joueur joueur) {
         for (Unites unite : unites) {
             if (unite.getProprietaire() == joueur) {
