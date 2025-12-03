@@ -70,6 +70,9 @@ public class Plateau extends Observable {
     public void initialiser() {
 
 
+        Elfes c = new Elfes(this);
+        c.allerSurCase(grilleCases[4][7]);
+
         setChanged();
         notifyObservers();
 
@@ -86,10 +89,13 @@ public class Plateau extends Observable {
     }
 
     public void deplacerUnite(Case c1, Case c2) {
-        if (c1.u != null && !c1.getUnites().isEmpty()) {
-            c1.u.pop().allerSurCase(c2);
-            setChanged();
-            notifyObservers();
+        if (c1.getNombreUnites() > 0) {
+            Unites unite = c1.getUnites();
+            if (unite != null) {
+                unite.allerSurCase(c2);
+                setChanged();
+                notifyObservers();
+            }
         }
     }
 
@@ -123,12 +129,11 @@ public class Plateau extends Observable {
      * @return true si la case contient une unité du joueur, false sinon
      */
     public boolean contientUniteDuJoueur(Case c, Joueur joueur) {
-        if (c == null || c.getUnites().isEmpty()) {
+        if (c == null || c.getNombreUnites() == 0) {
             return false;
         }
 
-        Unites u = c.getUnites().peek();
-        return u != null && u.getProprietaire() == joueur;
+        return c.contientUniteDuJoueur(joueur);
     }
 
     /**
@@ -144,18 +149,17 @@ public class Plateau extends Observable {
         }
 
         // Si la case est vide, elle peut être occupée
-        if (c.getUnites().isEmpty()) {
+        if (c.getNombreUnites() == 0) {
             return true;
         }
 
         // Si la case contient une unité d'un autre joueur, elle peut être occupée (attaque)
-        Unites u = c.getUnites().peek();
-        if (u != null && u.getProprietaire() != joueur) {
+        if (!c.contientUniteDuJoueur(joueur)) {
             return true;
         }
 
-        // Si la case contient une unité du même joueur, elle peut être occupée (empilation)
-        return true;
+        // Si la case contient une unité du même joueur, elle ne peut pas être occupée
+        return false;
     }
 
     /**
@@ -266,8 +270,8 @@ public class Plateau extends Observable {
 
         // Afficher dans la console pour vérifier
         System.out.println("\n=== PLACEMENT DES UNITÉS (Test Étape 3) ===");
-        System.out.println("Case (0,0) - Joueur 1: " + grilleCases[0][0].getUnites().size() + " unités");
-        System.out.println("Case (7,7) - Joueur 2: " + grilleCases[7][7].getUnites().size() + " unités");
+        System.out.println("Case (0,0) - Joueur 1: " + grilleCases[0][0].getNombreUnites() + " unités");
+        System.out.println("Case (7,7) - Joueur 2: " + grilleCases[7][7].getNombreUnites() + " unités");
         System.out.println("==========================================\n");
 
         setChanged();

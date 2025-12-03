@@ -6,7 +6,7 @@ import modele.plateau.Plateau;
 /**
  * Entités amenées à bouger
  */
-public class Unites {
+public abstract class Unites {
 
     protected Case c;
     protected Plateau plateau;
@@ -20,7 +20,7 @@ public class Unites {
         dejaJoueeCeTour = false;  // Au début, aucune unité n'a été jouée
     }
 
-    // Étape 5 : Getters et setters pour le mouvement
+    //  Getters et setters pour le mouvement
     public int getMouvement() {
         return mouvement;
     }
@@ -38,27 +38,28 @@ public class Unites {
         this.dejaJoueeCeTour = dejaJoueeCeTour;
     }
 
-    // Étape 5 : Réinitialiser le statut "déjà jouée" (appelé à la fin du tour)
+    //  Réinitialiser le statut "déjà jouée" (appelé à la fin du tour)
     public void reinitialiserTour() {
         dejaJoueeCeTour = false;
     }
 
-    public void allerSurCase(Case _c) {
+    public void quitterCase() {
         if (c != null) {
-        }
-        if(c != null) {
-            c = _c;
-            plateau.arriverCase(c, this);
-        }else{
-            Unites u = new Unites(plateau);
-            u.proprietaire = proprietaire;
-            u.dejaJoueeCeTour = true;
-            plateau.arriverCase(_c, u);
+            c.quitterLaCase(this);
+            c = null;
         }
     }
+    public void allerSurCase(Case _c) {
+        if (c != null) {
+            quitterCase();
 
-    // Étape 5 : Assigner une case sans incrémenter le compteur (pour les références)
-    // Utilisé uniquement pour mettre à jour la référence d'une case sans créer de nouvelle unité
+        }
+        c = _c;
+        plateau.arriverCase(c, this);
+    }
+
+    //
+    //
     public void assignerCaseSansIncrementer(Case _c) {
         c = _c;
     }

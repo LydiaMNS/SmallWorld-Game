@@ -3,7 +3,6 @@ package modele.jeu;
 import modele.plateau.Plateau;
 import modele.plateau.Case;
 import java.util.Observable;
-import java.util.Stack;
 
 public class Jeu extends Thread{
     // Étape 4 : Observable interne pour notifier les changements de tour
@@ -43,7 +42,7 @@ public class Jeu extends Thread{
         toursMaximum = 6;      // 6 tours par défaut
         tourEnCours = false;   // Aucun tour en cours au début
 
-        // Afficher les informations des joueurs dans la console
+        // Afficher les informations des joueurs just a test
         System.out.println("=== INFORMATIONS DES JOUEURS ===");
         System.out.println("Joueur 1: " + j1.getPeuple() + " (Terrain favori: " + j1.getTerrainFavori() + ")");
         System.out.println("Joueur 2: " + j2.getPeuple() + " (Terrain favori: " + j2.getTerrainFavori() + ")");
@@ -51,7 +50,6 @@ public class Jeu extends Thread{
 
         // Placer quelques unités dans les coins pour tester l'étape 3
         plateau.placerUnitesInitiales(j1, j2);
-        reinitialiserUnitesJouees();
 
         start();  // Démarrer le thread (hérite de Thread)
 
@@ -81,39 +79,42 @@ public class Jeu extends Thread{
 
 
     public void appliquerCoup(Coup coup) {
-        // Étape 5 : Valider le coup avant de l'appliquer
+        //
         if (validerCoup(coup)) {
-            // Obtenir la référence de l'unité sur la case de départ
-            Stack<Unites> uniteRef = coup.dep.getUnites();
+            // Obtenir une unité non jouée de la case de départ
+            Unites uniteADeplacer = coup.dep.getUniteNonJouee();
 
-            if (uniteRef.isEmpty()) {
-                System.out.println("Erreur : Aucune unité disponible sur cette case");
+            if (uniteADeplacer == null) {
+                System.out.println("Erreur : Aucune unité non jouée disponible sur cette case");
                 return;
             }
 
-            // Vérifier si l'unité référencée peut être déplacée (elle n'est pas jouée)
-            boolean peutDeplacerUniteRef = !uniteRef.peek().isDejaJoueeCeTour();
-
             // Vérifier si la case d'arrivée a déjà une unité du même propriétaire
-            Stack<Unites> uniteArrivee = coup.arr.getUnites();
-            boolean memeProprietaire = (uniteArrivee != null &&
-                    uniteArrivee.peek().getProprietaire() == uniteRef.peek().getProprietaire());
+            Unites uniteArrivee = coup.arr.getUniteDuJoueur(uniteADeplacer.getProprietaire());
+            boolean memeProprietaire = (uniteArrivee != null);
 
-            if (peutDeplacerUniteRef) {
-                // L'unité référencée n'est pas jouée : on la déplace physiquement
-                // Incrémenter le compteur d'unités déplacées AVANT de déplacer l'unité
-                Unites u = uniteRef.pop();
-                u.allerSurCase(coup.arr);
-                u.setDejaJoueeCeTour(true);
+            if (memeProprietaire) {
+                // La case d'arrivée a déjà une unité du même propriétaire :
+                // On déplace l'unité vers cette case (elle sera ajoutée à la liste)
+                uniteADeplacer.quitterCase();  // Retirer de la case de départ
+                uniteADeplacer.allerSurCase(coup.arr);  // Ajouter à la case d'arrivée
+            } else {
+                // La case d'arrivée est vide ou a une unité d'un autre propriétaire
+                // Déplacer l'unité normalement
+                uniteADeplacer.allerSurCase(coup.arr);
             }
+
+            // Marquer l'unité comme jouée ce tour
+            uniteADeplacer.setDejaJoueeCeTour(true);
+
+            // Notifier le plateau des changements
             plateau.notifierChangement();
         } else {
             System.out.println("Coup invalide !");
         }
     }
 
-    // Étape 5 : Validation des coups
-
+    //
     /**
      * Valide un coup selon les règles du jeu
      * @param coup Le coup à valider
@@ -130,48 +131,32 @@ public class Jeu extends Thread{
             return false;
         }
 
-        // 2. Vérifier qu'il y a au moins une unité non jouée sur la case
+        // 2. Vérifier quol y a au moins une unité non jouée sur la case
         if (!coup.dep.peutDeplacerUnite()) {
             System.out.println("Erreur : Aucune unité non jouée disponible sur cette case");
             return false;
         }
 
-        // Utiliser l'unité référencée pour les vérifications suivantes
-        Unites unite = coup.dep.getUnites().peek();
+        // 3. Obtenir une unité non jouée pour les vérifications suivantes
+        Unites unite = coup.dep.getUniteNonJouee();
         if (unite == null) {
             return false;
         }
 
-        // 2b. IMPORTANT : Vérifier que l'unité référencée n'a pas déjà été jouée ce tour
-        // Si l'unité référencée est jouée, on ne peut la déplacer que si c'est une unité virtuelle
-        // (c'est-à-dire qu'il reste d'autres unités non jouées sur la case)
-        if (unite.isDejaJoueeCeTour()) {
-            System.out.println("Erreur : Toutes les unités de cette case ont déjà été déplacées ce tour");
-            return false;
-        }
-
-        // 2c. IMPORTANT : Vérifier aussi si on essaie de déplacer vers une case qui contient une unité déjà jouée
-        // Si la case d'arrivée a une unité du même joueur qui est déjà jouée, on ne peut pas la déplacer
-        Unites uniteArrivee = coup.arr.getUnites().peek();
-        if (uniteArrivee != null && uniteArrivee.getProprietaire() == joueurActif && uniteArrivee.isDejaJoueeCeTour()) {
-            System.out.println("Erreur : La case d'arrivée contient une unité qui a déjà été déplacée ce tour");
-            return false;
-        }
-
-        // 3. Vérifier que le déplacement est vers une case adjacente
+        // 4. Vérifier que le déplacement est vers une case adjacente
         if (!plateau.sontAdjacentes(coup.dep, coup.arr)) {
             System.out.println("Erreur : Le déplacement doit être vers une case adjacente");
             return false;
         }
 
-        // 4. Vérifier que la case d'arrivée peut être occupée
+        // 5. Vérifier que la case darrivée peut être occupée
         // (pas d'unité du même joueur)
         if (!plateau.peutEtreOccupee(coup.arr, joueurActif)) {
             System.out.println("Erreur : La case d'arrivée contient déjà une unité du même joueur");
             return false;
         }
 
-        // 5. Vérifier que la distance ne dépasse pas la portée de mouvement
+        // 6. Vérifier que la distance ne dépasse pas la portée de mouvement
         int distance = plateau.distanceEntreCases(coup.dep, coup.arr);
         if (distance > unite.getMouvement()) {
             System.out.println("Erreur : La distance dépasse la portée de mouvement de l'unité");
@@ -201,10 +186,12 @@ public class Jeu extends Thread{
     }
 
     public void jouerPartie() {
-        // Étape 4 : Boucle de jeu avec gestion des tours
+        // Boucle de jeu avec gestion des tours
         while (!estPartieTerminee()) {
             // Début du tour du joueur actif
             tourEnCours = true;
+            //  Initialiser le nombre d'unités au début du tour
+            // Plus besoin
             System.out.println("\n=== TOUR " + numeroTour + " - " + getJoueurActif().getPeuple() + " ===");
 
             // Le joueur actif peut jouer plusieurs coups pendant son tour
@@ -227,7 +214,7 @@ public class Jeu extends Thread{
         afficherScoresFinaux();
     }
 
-    // Étape 4 : Méthodes de gestion des tours
+    //  Méthodes de gestion des tours
 
     /**
      * Retourne le joueur qui doit jouer actuellement
@@ -262,34 +249,20 @@ public class Jeu extends Thread{
             return new java.util.ArrayList<>();
         }
 
-        // Étape 5 : Vérifier qu'on peut déplacer une unité de cette case
+        //  Vérifier qu'on peut déplacer une unité de cette case
         if (!caseDepart.peutDeplacerUnite()) {
             return new java.util.ArrayList<>();
         }
 
-        // Utiliser l'unité référencée pour calculer les cases accessibles
-        Unites uniteRef = caseDepart.getUnites().peek();
-        if (uniteRef == null) {
+        // Obtenir une unité non jouée pour calculer les cases accessibles
+        Unites unite = caseDepart.getUniteNonJouee();
+        if (unite == null) {
             return new java.util.ArrayList<>();
         }
 
-        // Utiliser l'unité référencée pour calculer les cases accessibles
+        // Utiliser cette unité pour calculer les cases accessibles
         // (toutes les unités du même type ont la même portée de mouvement)
-        return plateau.getCasesAccessibles(caseDepart, uniteRef);
-    }
-
-    /**
-     * Compte les points gagner par le joueur via la mechanique de terrain favorie
-     */
-    public void calculerPointsTerrainFavori(Joueur ja){
-        Case[][] cases = plateau.getCases();
-        for (int i = 0; i < plateau.SIZE_X; i++) {
-            for (int j = 0; j < plateau.SIZE_Y; j++) {
-                if(getPlateau().contientUniteDuJoueur(cases[i][j], ja) && ja.getTerrainFavori() == cases[i][j].getBiome()){
-                    ja.setScore(ja.getScore() + cases[i][j].getUnites().size());
-                }
-            }
-        }
+        return plateau.getCasesAccessibles(caseDepart, unite);
     }
 
     /**
@@ -309,11 +282,11 @@ public class Jeu extends Thread{
     public void terminerTour() {
         tourEnCours = false;
 
-        // Étape 5 : Réinitialiser le statut "déjà jouée" de toutes les unités
+        //  Réinitialiser le statut "déjà jouée" de toutes les unités
         reinitialiserUnitesJouees();
 
         // Calculer les points du joueur actif (étape 7 - à implémenter plus tard)
-        calculerPointsTerrainFavori(joueurActif);
+        // calculerPointsTerrainFavori(joueurActif);
 
         // Passer au joueur suivant
         if (joueurActif == j1) {
@@ -323,13 +296,13 @@ public class Jeu extends Thread{
             numeroTour++; // Nouveau tour quand on revient au joueur 1
         }
 
-        // Notifier les observateurs pour mettre à jour l'affichage
+        // Notifier les observateurs mettre à jour l'affichage
         notifierChangementTour();
 
         System.out.println("Tour terminé. Prochain joueur : " + joueurActif.getPeuple());
     }
 
-    // Étape 5 : Réinitialiser le statut des unités jouées
+    //  : Réinitialiser le statut des unités jouées
 
     /**
      * Réinitialise le statut "déjà jouée" de toutes les unités du plateau
@@ -339,10 +312,10 @@ public class Jeu extends Thread{
         for (int x = 0; x < cases.length; x++) {
             for (int y = 0; y < cases[x].length; y++) {
                 Case c = cases[x][y];
-                if (c != null && c.getUnites() != null) {
-                    Stack<Unites> unites = c.getUnites();
-                    for(Unites u : unites) {
-                        u.reinitialiserTour();
+                if (c != null) {
+                    // Réinitialiser toutes les unités de cette case
+                    for (Unites unite : c.getToutesLesUnites()) {
+                        unite.reinitialiserTour();
                     }
                 }
             }

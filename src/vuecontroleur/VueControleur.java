@@ -6,7 +6,6 @@ import java.awt.event.MouseEvent;
 import java.awt.Point;
 import java.util.Observable;
 import java.util.Observer;
-import java.util.Stack;
 import javax.swing.*;
 
 
@@ -223,11 +222,12 @@ public class VueControleur extends JFrame implements Observer {
                     tabIP[x][y].setSelectionnee(false);
 
                     // Afficher l'unité si présente
-                    Stack<Unites> u = c.getUnites();
+                    Unites u = c.getUnites();
+                    int nombreUnites = c.getNombreUnites();
 
-                    if (!u.isEmpty()) {
+                    if (u instanceof Elfes && nombreUnites > 0) {
                         // Étape 5 : Afficher une couleur différente selon le propriétaire
-                        Joueur proprietaire = u.peek().getProprietaire();
+                        Joueur proprietaire = u.getProprietaire();
                         if (proprietaire == jeu.getJoueur1()) {
                             tabIP[x][y].setFront(icoUniteJ1);  // Joueur 1 = Bleu
                         } else if (proprietaire == jeu.getJoueur2()) {
@@ -235,7 +235,7 @@ public class VueControleur extends JFrame implements Observer {
                         } else {
                             tabIP[x][y].setFront(icoElfes);  // Par défaut
                         }
-                        tabIP[x][y].setNombreUnites(u.size());
+                        tabIP[x][y].setNombreUnites(nombreUnites);
                     }
                 }
             }
