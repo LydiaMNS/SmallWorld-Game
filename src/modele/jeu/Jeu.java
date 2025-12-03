@@ -499,6 +499,7 @@ public class Jeu extends Thread{
         reinitialiserUnitesJouees();
 
         // Calculer les points du joueur actif (étape 7 - à implémenter plus tard)
+        calculerPointsTerrainFavori(joueurActif);
         // calculerPointsTerrainFavori(joueurActif);
 
         // Passer au joueur suivant
@@ -546,6 +547,48 @@ public class Jeu extends Thread{
             synchronized (this) {
                 notify();  // Réveiller le thread en attente
             }
+        }
+    }
+    //calcule de point
+    /**
+*  Calcule les points du joueur basés sur le controle de son terrain favori
+     * z la fin de son tour, le joueur gagne 1 point pour chaque case de son terrain favori
+     * occupée par au moins une de ses unités
+     * @param joueur Le joueur pour lequel calculer les points
+     */
+    private void calculerPointsTerrainFavori(Joueur joueur) {
+        if (joueur == null) {
+            return;
+        }
+
+        Biome terrainFavori = joueur.getTerrainFavori();
+        int pointsGagnes = 0;
+
+        // Parcourir toutes les cases du plateau
+        Case[][] cases = plateau.getCases();
+        for (int x = 0; x < cases.length; x++) {
+            for (int y = 0; y < cases[x].length; y++) {
+                Case c = cases[x][y];
+                if (c == null) {
+                    continue;
+                }
+
+                // Vérifier si la case est du terrain favori du joueur
+                if (c.getBiome() == terrainFavori) {
+                    // Vérifier si le joueur a au moins une unité sur cette case
+                    if (c.contientUniteDuJoueur(joueur)) {
+                        pointsGagnes++;
+                    }
+                }
+            }
+        }
+
+        // Ajouter les points au joueur
+        if (pointsGagnes > 0) {
+            joueur.ajouterPoints(pointsGagnes);
+            System.out.println("Joueur " + joueur.getPeuple() + " gagne " + pointsGagnes +
+                    " point(s) pour le contrôle de son terrain favori (" + terrainFavori + "). " +
+                    "Score total: " + joueur.getScore());
         }
     }
 
