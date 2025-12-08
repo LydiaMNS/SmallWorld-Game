@@ -38,28 +38,24 @@ public class Case {
     public int getNombreUnites() {
         return unites.size();
     }
-
-    // Getter pour obtenir la première unité (pour compatibilité avec l'ancien code)
     public Unites getUnites() {
         if (unites.isEmpty()) {
             return null;
         }
         return unites.get(0);
     }
-
     // Obtenir toutes les unités sur cette case
     public List<Unites> getToutesLesUnites() {
-        return new ArrayList<>(unites);  // Retourner une copie pour éviter les modifications externes
+        return new ArrayList<>(unites);
     }
 
-    // Étape 5 : Vérifier si on peut déplacer une unité de cette case
+    // Vérifier si on peut déplacer une unité de cette case
     // Retourne true si au moins une unité n'a pas été déplacée ce tour
     public boolean peutDeplacerUnite() {
         if (unites.isEmpty()) {
             return false;
         }
-
-        // Étape 6 : Vérifier s'il existe au moins une unité non jouée ET non déplacée
+        //  Vérifier s'il existe au moins une unité non jouée ET non déplacée
         for (Unites unite : unites) {
             if (!unite.isDejaJoueeCeTour() && !unite.isDejaDeplaceeCeTour()) {
                 return true;
@@ -69,24 +65,24 @@ public class Case {
         return false;
     }
 
-    //  Obtenir une unité non jouée (pour l'attaque - peut être déplacée)
+    // Obtenir une unité non jouée (pour l'attaque - peut être déplacée)
     public Unites getUniteNonJouee() {
         for (Unites unite : unites) {
             if (!unite.isDejaJoueeCeTour()) {
                 return unite;
             }
         }
-        return null;  // Toutes les unités ont été jouées
+        return null;
     }
 
-    // : Obtenir une unité non déplacée (pour le déplacement uniquement)
+    // Obtenir une unité non déplacée (pour le déplacement uniquement)
     public Unites getUniteNonDeplacee() {
         for (Unites unite : unites) {
             if (!unite.isDejaJoueeCeTour() && !unite.isDejaDeplaceeCeTour()) {
                 return unite;
             }
         }
-        return null;  // Toutes les unités ont été déplacées ou jouées
+        return null;  // toutes les unités ont été déplacees ou jouees
     }
 
     //  Obtenir le nombre d'unités non jouées sur cette case
@@ -100,7 +96,6 @@ public class Case {
         return count;
     }
 
-    //   Vérifier si la case contient une unité du joueur spécifié
     public boolean contientUniteDuJoueur(Joueur joueur) {
         for (Unites unite : unites) {
             if (unite.getProprietaire() == joueur) {
@@ -110,7 +105,7 @@ public class Case {
         return false;
     }
 
-    //  Obtenir une unité du joueur spécifié (pour vérifier le propriétaire)
+    //  Obtenir une unite du joueur spécifie (pour vérifier le propriétaire)
     public Unites getUniteDuJoueur(Joueur joueur) {
         for (Unites unite : unites) {
             if (unite.getProprietaire() == joueur) {
@@ -122,5 +117,8 @@ public class Case {
 
     public Biome getBiome() {
         return biome;
+    }
+    public void setBiome(Biome nouveauBiome) {
+        biome = nouveauBiome;
     }
 }

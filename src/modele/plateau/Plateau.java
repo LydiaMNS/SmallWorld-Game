@@ -21,16 +21,24 @@ import java.util.Random;
 
 public class Plateau extends Observable {
 
-    public static final int SIZE_X = 8;
-    public static final int SIZE_Y = 8;
-
+    // Taille du plateau (peut varier selon le nombre de joueurs)
+    public final int SIZE_X;
+    public final int SIZE_Y;
 
     private HashMap<Case, Point> map = new  HashMap<Case, Point>(); // permet de récupérer la position d'une case à partir de sa référence
-    private Case[][] grilleCases = new Case[SIZE_X][SIZE_Y]; // permet de récupérer une case à partir de ses coordonnées
+    private Case[][] grilleCases; // permet de récupérer une case à partir de ses coordonnées
     private Random random = new Random();
 
-    public Plateau() {
+    public Plateau(int tailleX, int tailleY) {
+        this.SIZE_X = tailleX;
+        this.SIZE_Y = tailleY;
+        this.grilleCases = new Case[SIZE_X][SIZE_Y];
         initPlateauVide();
+    }
+
+    // Constructeur par défaut (8x8 pour compatibilité)
+    public Plateau() {
+        this(8, 8);
     }
 
     public Case[][] getCases() {
@@ -39,20 +47,28 @@ public class Plateau extends Observable {
 
     private void initPlateauVide() {
         // Distribution équitable des biomes
-        // Pour un plateau 8x8 = 64 cases, il faut 16 cases de chaque type (64/4 = 16)
         int nombreTotalCases = SIZE_X * SIZE_Y;
         int nombreBiomes = Biome.values().length;
         int nombreCasesParBiome = nombreTotalCases / nombreBiomes;
+        int reste = nombreTotalCases % nombreBiomes;  // Gérer le reste pour les plateaux non-divisibles
 
         // Créer une liste avec le bon nombre de chaque biome
         List<Biome> listeBiomes = new ArrayList<Biome>();
-        for (Biome biome : Biome.values()) {
-            for (int i = 0; i < nombreCasesParBiome; i++) {
+        Biome[] biomesArray = Biome.values();
+
+        for (int i = 0; i < biomesArray.length; i++) {
+            Biome biome = biomesArray[i];
+            int nombrePourCeBiome = nombreCasesParBiome;
+            // Distribuer le reste sur les premiers biomes
+            if (i < reste) {
+                nombrePourCeBiome++;
+            }
+            for (int j = 0; j < nombrePourCeBiome; j++) {
                 listeBiomes.add(biome);
             }
         }
 
-
+        // Mélanger aléatoirement la liste pour une distribution équitable mais aléatoire
         Collections.shuffle(listeBiomes, random);
 
         // Assigner les biomes aux cases
@@ -68,26 +84,17 @@ public class Plateau extends Observable {
     }
 
     public void initialiser() {
-
-
-        Elfes c = new Elfes(this);
-        c.allerSurCase(grilleCases[4][7]);
-
         setChanged();
         notifyObservers();
-
     }
 
     public void arriverCase(Case c, Unites u) {
         c.ajouterUnite(u);
     }
-
-    //
     public void notifierChangement() {
         setChanged();
         notifyObservers();
     }
-
     public void deplacerUnite(Case c1, Case c2) {
         if (c1.getNombreUnites() > 0) {
             Unites unite = c1.getUnites();
@@ -98,8 +105,6 @@ public class Plateau extends Observable {
             }
         }
     }
-
-    //
 
     /**
      * Vérifie si deux cases sont adjacentes (4 directions : haut, bas, gauche, droite)
@@ -114,7 +119,6 @@ public class Plateau extends Observable {
         if (p1 == null || p2 == null) {
             return false;
         }
-
         // Vérifier si les cases sont adjacentes (différence de 1 en x OU en y, mais pas les deux)
         int diffX = Math.abs(p1.x - p2.x);
         int diffY = Math.abs(p1.y - p2.y);
@@ -147,18 +151,14 @@ public class Plateau extends Observable {
         if (c == null) {
             return false;
         }
-
-        // Si la case est vide, elle peut être occupée
         if (c.getNombreUnites() == 0) {
             return true;
         }
-
-        // Si la case contient une unité d'un autre joueur, elle peut être occupée (attaque)
         if (!c.contientUniteDuJoueur(joueur)) {
             return true;
         }
 
-        // Si la case contient une unité du même joueur, elle ne peut pas être occupée
+
         return false;
     }
 
@@ -173,10 +173,10 @@ public class Plateau extends Observable {
         Point p2 = map.get(c2);
 
         if (p1 == null || p2 == null) {
-            return Integer.MAX_VALUE;  // Distance infinie si les cases n'existent pas
+            return Integer.MAX_VALUE;
         }
 
-        // Distance  (somme des différences en x et y)
+        // Distance de Manhattan (somme des différences en x et y)
         return Math.abs(p1.x - p2.x) + Math.abs(p1.y - p2.y);
     }
 
@@ -201,7 +201,7 @@ public class Plateau extends Observable {
         int porteeMouvement = unite.getMouvement();
         Joueur proprietaire = unite.getProprietaire();
 
-        // Parcourir toutes les cases
+        // Parcourir toutes les cases du plateau
         for (int x = 0; x < SIZE_X; x++) {
             for (int y = 0; y < SIZE_Y; y++) {
                 Case c = grilleCases[x][y];
@@ -225,14 +225,14 @@ public class Plateau extends Observable {
         return casesAccessibles;
     }
 
-    // Étape 6 : Trouver les cases qu'on peut attaquer depuis une case donnée
-
+    //  Trouver les cases qu'on peut attaquer depuis une case donnée
+    // En gros ça retourne toutes les cases adjacentes qui ont des unités ennemies
     public java.util.List<Case> getCasesAttaquables(Case caseDepart, Joueur attaquant) {
         java.util.List<Case> casesAttaquables = new java.util.ArrayList<>();
 
         if (caseDepart == null || attaquant == null) {
             System.out.println("DEBUG getCasesAttaquables: caseDepart ou attaquant est null");
-            return casesAttaquables;  //
+            return casesAttaquables;  // Si y a rien on retourne vide
         }
 
         // On parcourt toutes les cases du plateau pour trouver celles adjacentes
@@ -240,12 +240,12 @@ public class Plateau extends Observable {
             for (int y = 0; y < SIZE_Y; y++) {
                 Case c = grilleCases[x][y];
                 if (c == null || c == caseDepart) {
-                    continue;  // On skip la case de départ
+                    continue;
                 }
 
-                // Vérifier si la case est adjacente
+                // Vérifier si la case est adjacente (à côté)
                 if (!sontAdjacentes(caseDepart, c)) {
-                    continue;  //
+                    continue;  // Pas adjacente donc on peut pas attaquer
                 }
 
                 // Vérifier si y a des unités ennemies sur cette case
@@ -281,41 +281,84 @@ public class Plateau extends Observable {
     }
 
     /**
-     *
-     *
+     * Place les unités initiales dans les coins du plateau selon le nombre de joueurs
+     * Pour 2 joueurs : coins opposés (0,0) et (SIZE_X-1, SIZE_Y-1)
+     * Pour 3 joueurs : 3 coins (0,0), (SIZE_X-1, 0), (0, SIZE_Y-1)
+     * Pour 4 joueurs : 4 coins (0,0), (SIZE_X-1, 0), (0, SIZE_Y-1), (SIZE_X-1, SIZE_Y-1)
+     * Par défaut : 8 unités par joueur
      */
-    public void placerUnitesInitiales(Joueur j1, Joueur j2) {
-        // Joueur 1 - Case (3,3) avec 3 unités
-        Elfes unite1_j1 = new Elfes(this);
-        unite1_j1.setProprietaire(j1);
-        unite1_j1.allerSurCase(grilleCases[3][3]);
+    public void placerUnitesInitiales(int nombreJoueurs, Joueur j1, Joueur j2, Joueur j3, Joueur j4) {
+        int nombreUnitesParJoueur = 8;  // Nombre d'unités par joueur au départ
 
-        Elfes unite2_j1 = new Elfes(this);
-        unite2_j1.setProprietaire(j1);
-        unite2_j1.allerSurCase(grilleCases[3][3]);  // Empilement
+        System.out.println("\n=== PLACEMENT DES UNITÉS INITIALES (Étape 8) ===");
 
-        Elfes unite3_j1 = new Elfes(this);
-        unite3_j1.setProprietaire(j1);
-        unite3_j1.allerSurCase(grilleCases[3][3]);  // Empilement
+        // Joueur 1 : Coin supérieur gauche (0, 0)
+        int coinJ1_x = 0;
+        int coinJ1_y = 0;
+        Case caseJ1 = grilleCases[coinJ1_x][coinJ1_y];
+        for (int i = 0; i < nombreUnitesParJoueur; i++) {
+            Elfes unite = new Elfes(this);
+            unite.setProprietaire(j1);
+            unite.allerSurCase(caseJ1);
+        }
+        System.out.println("Joueur 1 (" + j1.getPeuple() + ") - Case (" + coinJ1_x + "," + coinJ1_y + "): " +
+                caseJ1.getNombreUnites() + " unités");
 
-        // Joueur 2 - Case (4,3) avec 2 unités (adjacente à (3,3) pour tester les attaques)
-        Elfes unite1_j2 = new Elfes(this);
-        unite1_j2.setProprietaire(j2);
-        unite1_j2.allerSurCase(grilleCases[4][3]);
+        // Joueur 2 : Coin inférieur droit (SIZE_X-1, SIZE_Y-1) pour 2 joueurs
+        //            Coin supérieur droit (SIZE_X-1, 0) pour 3-4 joueurs
+        int coinJ2_x, coinJ2_y;
+        if (nombreJoueurs == 2) {
+            coinJ2_x = SIZE_X - 1;
+            coinJ2_y = SIZE_Y - 1;
+        } else {
+            coinJ2_x = SIZE_X - 1;
+            coinJ2_y = 0;
+        }
+        Case caseJ2 = grilleCases[coinJ2_x][coinJ2_y];
+        for (int i = 0; i < nombreUnitesParJoueur; i++) {
+            Elfes unite = new Elfes(this);
+            unite.setProprietaire(j2);
+            unite.allerSurCase(caseJ2);
+        }
+        System.out.println("Joueur 2 (" + j2.getPeuple() + ") - Case (" + coinJ2_x + "," + coinJ2_y + "): " +
+                caseJ2.getNombreUnites() + " unités");
 
-        Elfes unite2_j2 = new Elfes(this);
-        unite2_j2.setProprietaire(j2);
-        unite2_j2.allerSurCase(grilleCases[4][3]);  // Empilement
+        // Joueur 3 : Coin inférieur gauche (0, SIZE_Y-1) - seulement si 3+ joueurs
+        if (nombreJoueurs >= 3 && j3 != null) {
+            int coinJ3_x = 0;
+            int coinJ3_y = SIZE_Y - 1;
+            Case caseJ3 = grilleCases[coinJ3_x][coinJ3_y];
+            for (int i = 0; i < nombreUnitesParJoueur; i++) {
+                Elfes unite = new Elfes(this);
+                unite.setProprietaire(j3);
+                unite.allerSurCase(caseJ3);
+            }
+            System.out.println("Joueur 3 (" + j3.getPeuple() + ") - Case (" + coinJ3_x + "," + coinJ3_y + "): " +
+                    caseJ3.getNombreUnites() + " unités");
+        }
 
-        // Afficher dans la console pour
-        System.out.println("\n=== PLACEMENT DES UNITÉS (Test Étape 3 et 6) ===");
-        System.out.println("Case (3,3) - Joueur 1: " + grilleCases[3][3].getNombreUnites() + " unités");
-        System.out.println("Case (4,3) - Joueur 2: " + grilleCases[4][3].getNombreUnites() + " unités");
-        System.out.println("Les unités sont adjacentes - vous pouvez tester les attaques !");
+        // Joueur 4 : Coin inférieur droit (SIZE_X-1, SIZE_Y-1) - seulement si 4 joueurs
+        if (nombreJoueurs >= 4 && j4 != null) {
+            int coinJ4_x = SIZE_X - 1;
+            int coinJ4_y = SIZE_Y - 1;
+            Case caseJ4 = grilleCases[coinJ4_x][coinJ4_y];
+            for (int i = 0; i < nombreUnitesParJoueur; i++) {
+                Elfes unite = new Elfes(this);
+                unite.setProprietaire(j4);
+                unite.allerSurCase(caseJ4);
+            }
+            System.out.println("Joueur 4 (" + j4.getPeuple() + ") - Case (" + coinJ4_x + "," + coinJ4_y + "): " +
+                    caseJ4.getNombreUnites() + " unités");
+        }
+
         System.out.println("==========================================\n");
 
         setChanged();
         notifyObservers();
+    }
+
+    public void placerUnitesInitiales(Joueur j1, Joueur j2) {
+        placerUnitesInitiales(2, j1, j2, null, null);
     }
 
 }

@@ -21,7 +21,7 @@ public class Joueur {
         return peuple.getTerrainFavori();
     }
 
-    // Étape 4 : Getters et setters pour le score
+    //  Getters et setters pour le score
     public int getScore() {
         return score;
     }

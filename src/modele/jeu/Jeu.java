@@ -4,6 +4,10 @@ import modele.plateau.Plateau;
 import modele.plateau.Case;
 import modele.plateau.Biome;
 import java.util.Observable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Random;
 
 public class Jeu extends Thread{
     //  Observable interne pour notifier les changements de tour
@@ -19,9 +23,12 @@ public class Jeu extends Thread{
     private Plateau plateau;
     private Joueur j1;
     private Joueur j2;
+    private Joueur j3;
+    private Joueur j4;
+    private int nombreJoueurs;
     protected Coup coupRecu;
 
-    //  Gestion des tours
+    // Gestion des tours
     private Joueur joueurActif;  // Le joueur qui doit jouer actuellement
     private int numeroTour;      // Numéro du tour actuel (1, 2, 3, ...)
     private int toursMaximum;    // Nombre maximum de tours par joueur (par défaut 6)
@@ -29,44 +36,96 @@ public class Jeu extends Thread{
 
 
 
-    public Jeu() {
-        plateau = new Plateau();
+    //
+    public Jeu(int nombreJoueurs) {
+        this.nombreJoueurs = nombreJoueurs;
+
+        // Déterminer la taille du plateau selon le nombre de joueurs
+        // 2 joueurs = 6x6, 3 joueurs = 7x7, 4 joueurs = 8x8
+        int taillePlateau;
+        if (nombreJoueurs == 2) {
+            taillePlateau = 6;
+        } else if (nombreJoueurs == 3) {
+            taillePlateau = 7;
+        } else {  // 4 joueurs
+            taillePlateau = 8;
+        }
+
+        plateau = new Plateau(taillePlateau, taillePlateau);
         plateau.initialiser();
 
-        // Assigner un peuple à chaque joueur
-        j1 = new Joueur(this, Peuple.HUMAIN);  // Joueur 1 = Humain (terrain favori : Plaine)
-        j2 = new Joueur(this, Peuple.ELFE);   // Joueur 2 = Elfe (terrain favori : Forêt)
+        // Attribution aléatoire des peuples aux joueurs
+        // Créer une liste avec tous les peuples disponibles
+        List<Peuple> peuplesDisponibles = new ArrayList<>();
+        peuplesDisponibles.add(Peuple.HUMAIN);
+        peuplesDisponibles.add(Peuple.ELFE);
+        peuplesDisponibles.add(Peuple.NAIN);
+        peuplesDisponibles.add(Peuple.GOBELIN);
 
-        //  Initialisation du système de tours
-        joueurActif = j1;      // Le premier joueur commence
-        numeroTour = 1;        // On commence au tour 1
+        // Mélanger aléatoirement la liste
+        Collections.shuffle(peuplesDisponibles, new Random());
+
+        // Assigner un peuple aléatoire à chaque joueur
+        j1 = new Joueur(this, peuplesDisponibles.get(0));  // J 1 = Peuple aléatoire
+        j2 = new Joueur(this, peuplesDisponibles.get(1));  // J 2 = Peuple aléatoire
+
+        if (nombreJoueurs >= 3) {
+            j3 = new Joueur(this, peuplesDisponibles.get(2));  // J 3 = Peuple aléatoire
+        }
+
+        if (nombreJoueurs >= 4) {
+            j4 = new Joueur(this, peuplesDisponibles.get(3));  // J 4 = Peuple aléatoire
+        }
+
+        // Initialisation du système de tours
+        joueurActif = j1;
+        numeroTour = 1;
         toursMaximum = 6;      // 6 tours par défaut
         tourEnCours = false;   // Aucun tour en cours au début
 
-        // Afficher les informations des joueurs dans la console
+        // Afficher les informations des joueurs dans la console ca just test ,je le supprime apres
         System.out.println("=== INFORMATIONS DES JOUEURS ===");
         System.out.println("Joueur 1: " + j1.getPeuple() + " (Terrain favori: " + j1.getTerrainFavori() + ")");
         System.out.println("Joueur 2: " + j2.getPeuple() + " (Terrain favori: " + j2.getTerrainFavori() + ")");
+        if (nombreJoueurs >= 3) {
+            System.out.println("Joueur 3: " + j3.getPeuple() + " (Terrain favori: " + j3.getTerrainFavori() + ")");
+        }
+        if (nombreJoueurs >= 4) {
+            System.out.println("Joueur 4: " + j4.getPeuple() + " (Terrain favori: " + j4.getTerrainFavori() + ")");
+        }
         System.out.println("================================");
 
-        // Placer quelques unités dans les coins pour tester l'étape 3
-        plateau.placerUnitesInitiales(j1, j2);
+        //  Placer les unités dans les coins selon le nombre de joueurs
+        plateau.placerUnitesInitiales(nombreJoueurs, j1, j2, j3, j4);
 
-        start();  // Démarrer le thread
+        start();
+    }
 
+
+    public Jeu() {
+        this(2);  // Appeler le constructeur avec 2 joueurs par défaut
     }
 
     public Plateau getPlateau() {
         return plateau;
     }
 
-    //  Getters pour les joueurs
+    //  Getters pour les joueurs (nécessaires pour l'affichage)
     public Joueur getJoueur1() {
         return j1;
     }
 
     public Joueur getJoueur2() {
         return j2;
+    }
+
+    //
+    public Joueur getJoueur3() {
+        return j3;
+    }
+
+    public Joueur getJoueur4() {
+        return j4;
     }
 
     public void envoyerCoup(Coup c) {
@@ -85,7 +144,7 @@ public class Jeu extends Thread{
             return;
         }
 
-        // Obtenir une unité non déplacée de la case de départ
+        // Obtenir une unité non déplacée de la case de départ (pour éviter déplacement multiple)
         Unites uniteADeplacer = caseDepart.getUniteNonDeplacee();
 
         if (uniteADeplacer == null) {
@@ -106,7 +165,7 @@ public class Jeu extends Thread{
 
         if (memeProprietaire) {
             // La case d'arrivée a déjà une unité du même propriétaire :
-            // On déplace l'unité vers cette case (elle sera ajoutée à la liste)
+
             uniteADeplacer.quitterCase();  // Retirer de la case de départ
             uniteADeplacer.allerSurCase(caseArrivee);  // Ajouter à la case d'arrivée
         } else {
@@ -114,15 +173,15 @@ public class Jeu extends Thread{
             uniteADeplacer.allerSurCase(caseArrivee);
         }
 
-        //  Marquer l'unité comme déplacée (mais pas comme jouée)
-
+        //
+        // Elle pourra encore attaquer après le déplacement, mais ne pourra plus se déplacer
         uniteADeplacer.setDejaDeplaceeCeTour(true);
 
 
         plateau.notifierChangement();
     }
 
-
+    //  Appliquer une attaque (depuis la position actuelle de l'unité)
     public void appliquerAttaque(Case caseAttaquante, Case caseAttaquee) {
         if (caseAttaquante == null || caseAttaquee == null) {
             return;
@@ -136,28 +195,23 @@ public class Jeu extends Thread{
             return;
         }
 
-
+        // Vérifier que c'est bien une case ennemie
         if (caseAttaquee.getNombreUnites() == 0 ||
                 caseAttaquee.contientUniteDuJoueur(uniteAttaquante.getProprietaire())) {
-            System.out.println("Erreur : Cette case ne contient pas d'unité ennemie");
+            System.out.println("Erreur : Cette case ne contient pas d'unitee ennemie");
             return;
         }
 
-
+        // Resoudre l'attaque
         resoudreAttaque(caseAttaquante, caseAttaquee, uniteAttaquante);
-
-        // Marquer l'unité comme jouée ce tour (après l'attaque, elle ne peut plus rien faire)
         uniteAttaquante.setDejaJoueeCeTour(true);
-
-        // Notifier le plateau des changements
         plateau.notifierChangement();
     }
 
-
     public void appliquerCoup(Coup coup) {
-        //: Valider le coup avant de l'appliquer
+        //  Valider le coup avant de l'appliquer
         if (validerCoup(coup)) {
-
+            // Obtenir une unité non jouée de la case de départ
             Unites uniteADeplacer = coup.dep.getUniteNonJouee();
 
             if (uniteADeplacer == null) {
@@ -165,15 +219,11 @@ public class Jeu extends Thread{
                 return;
             }
 
-            // Vérifier si la case d'arrivée a déjà une unité du même propriétaire
             Unites uniteArrivee = coup.arr.getUniteDuJoueur(uniteADeplacer.getProprietaire());
             boolean memeProprietaire = (uniteArrivee != null);
-
             //  Vérifier si on attaque une case ennemie
             boolean caseEnnemie = (coup.arr.getNombreUnites() > 0 && !memeProprietaire);
-
             if (caseEnnemie) {
-                // C'est une attaque ! On résout le combat
                 resoudreAttaque(coup.dep, coup.arr, uniteADeplacer);
                 // Marquer comme jouée après l'attaque
                 uniteADeplacer.setDejaJoueeCeTour(true);
@@ -190,18 +240,15 @@ public class Jeu extends Thread{
                 // Marquer comme jouée après le déplacement
                 uniteADeplacer.setDejaJoueeCeTour(true);
             }
-
-            // Notifier le plateau des changements
             plateau.notifierChangement();
         } else {
             System.out.println("Coup invalide !");
         }
     }
 
-    // Résoudre une attaque entre deux cases
-
+    //  Résoudre une attaque entre deux cases
     private void resoudreAttaque(Case caseAttaquante, Case caseAttaquee, Unites uniteAttaquante) {
-
+        // Récupérer une unité ennemie sur la case attaquee (on prend la première qu'on trouve)
         Unites uniteDefenseuse = null;
         for (Unites u : caseAttaquee.getToutesLesUnites()) {
             if (u.getProprietaire() != uniteAttaquante.getProprietaire()) {
@@ -219,15 +266,15 @@ public class Jeu extends Thread{
         int forceAttaquant = calculerForceCombat(uniteAttaquante, caseAttaquante);
         int forceDefenseur = calculerForceCombat(uniteDefenseuse, caseAttaquee);
 
-        // Résoudre le combat de manière aléatoire
+        // Résoudre le combat de manière aleatoire mais influencee par les forces
         boolean attaquantGagne = resoudreCombat(forceAttaquant, forceDefenseur);
 
         if (attaquantGagne) {
-            // L'attaquant gagne : on élimine l'unité défenseuse
+            // L'attaquant gagne : on élimine l'unité défenseuse nrmlm c comme ca
             System.out.println("Attaque réussie ! L'unité ennemie est éliminée.");
             eliminerUnite(uniteDefenseuse, caseAttaquee);
 
-            // L'unité attaquante se déplace sur la case attaquée SEULEMENT si elle n'a pas déjà été déplacée
+            // L'unite attaquante se deplace sur la case attaquee Slm si elle n'a pas déjà été déplacee
             // Si elle a déjà été déplacée, elle reste sur sa case actuelle
             if (!uniteAttaquante.isDejaDeplaceeCeTour()) {
                 // L'unité n'a pas encore été déplacée, elle peut se déplacer sur la case attaquée
@@ -239,16 +286,16 @@ public class Jeu extends Thread{
                 System.out.println("Unité attaquante reste sur sa case (déjà déplacée ce tour).");
             }
 
-            // Ajouter des points au joueur attaquant (1 point par unité éliminée)
+            // Ajouter des points au joueur attaquant
             uniteAttaquante.getProprietaire().ajouterPoints(1);
             System.out.println("Joueur " + uniteAttaquante.getProprietaire().getPeuple() +
                     " gagne 1 point ! Score: " + uniteAttaquante.getProprietaire().getScore());
         } else {
-            // Le défenseur gagne : l'unité attaquante est éliminée
+            // Le defenseur gagne : lunité attaquante est éliminee
             System.out.println("Attaque échouée ! L'unité attaquante est éliminée.");
             eliminerUnite(uniteAttaquante, caseAttaquante);
 
-            // Ajouter des points au joueur défenseur (1 point par unité éliminée)
+            // Ajouter des points au joueur défenseur
             uniteDefenseuse.getProprietaire().ajouterPoints(1);
             System.out.println("Joueur " + uniteDefenseuse.getProprietaire().getPeuple() +
                     " gagne 1 point ! Score: " + uniteDefenseuse.getProprietaire().getScore());
@@ -258,16 +305,14 @@ public class Jeu extends Thread{
     //  Calculer la force de combat d'une unité
     // Prend en compte le terrain, le peuple, et le nombre d'unités sur la case
     private int calculerForceCombat(Unites unite, Case c) {
-        int force = 1;  // Force de base
-
-        // Modificateur selon le terrain favori du joueur
+        int force = 1;
         Biome biomeCase = c.getBiome();
         Biome terrainFavori = unite.getProprietaire().getTerrainFavori();
         if (biomeCase == terrainFavori) {
             force += 1;  // Bonus de +1 si on est sur son terrain favori
         }
 
-        // Modificateur selon le nombre d'unités sur la case (plus on est nombreux, plus on est fort)
+
         int nombreUnites = c.getNombreUnites();
         if (nombreUnites > 1) {
             force += (nombreUnites - 1);  // +1 par unité supplémentaire
@@ -276,7 +321,6 @@ public class Jeu extends Thread{
         return force;
     }
 
-    //  Résoudre le combat de manière aléatoire mais influencée par les forces
     // Plus la force est élevée, plus on a de chances de gagner
     private boolean resoudreCombat(int forceAttaquant, int forceDefenseur) {
         // On génère un nombre aléatoire entre 0 et (forceAttaquant + forceDefenseur)
@@ -291,15 +335,14 @@ public class Jeu extends Thread{
         return random < forceAttaquant;
     }
 
-    // Étape 6 : Éliminer une unité (la retirer de la case et du jeu)
+    // Éliminer une unité (la retirer de la case et du jeu)
     private void eliminerUnite(Unites unite, Case c) {
-        // Retirer l'unité de la case (quitterLaCase fait déjà le travail)
         unite.quitterCase();
 
         System.out.println("Unité éliminée de la case.");
     }
 
-    //  Validation des coups
+    //Validation des coups
 
     /**
      * Valide un coup selon les règles du jeu
@@ -323,41 +366,35 @@ public class Jeu extends Thread{
                 !coup.arr.contientUniteDuJoueur(joueurActif));
 
         if (caseEnnemie) {
-            // C'est une attaque : vérifier qu'i
             if (!coup.dep.peutDeplacerUnite() && coup.dep.getUniteNonJouee() == null) {
                 System.out.println("Erreur : Aucune unité disponible pour attaquer sur cette case");
                 return false;
             }
         } else {
-
+            // C'est un déplacement : vérifier qu'il y a une unité non déplacée
             if (!coup.dep.peutDeplacerUnite()) {
                 System.out.println("Erreur : Aucune unité non déplacée disponible sur cette case");
                 return false;
             }
         }
 
-        //
         Unites unite = caseEnnemie ? coup.dep.getUniteNonJouee() : coup.dep.getUniteNonDeplacee();
         if (unite == null) {
             return false;
         }
 
-        // 4. Vérifier que le déplacement est vers une case adjacente
+        //  Vérifier que le déplacement est vers une case adjacente
         if (!plateau.sontAdjacentes(coup.dep, coup.arr)) {
             System.out.println("Erreur : Le déplacement doit être vers une case adjacente");
             return false;
         }
-
-        // 5. Vérifier que la case d'arrivée peut être occupée
-        // (pas d'unité du même joueur, sauf si c'est une attaque)
-
 
         if (!caseEnnemie && !plateau.peutEtreOccupee(coup.arr, joueurActif)) {
             System.out.println("Erreur : La case d'arrivée contient déjà une unité du même joueur");
             return false;
         }
 
-        // Si c'est une attaque, on doit vérifier que c'est adjacent (déjà fait plus haut)
+        // Si c'est une attaque, on doit vérifier que c'est adjacent
 
         // 6. Vérifier que la distance ne dépasse pas la portée de mouvement
         int distance = plateau.distanceEntreCases(coup.dep, coup.arr);
@@ -374,7 +411,7 @@ public class Jeu extends Thread{
         jouerPartie();
     }
 
-    //
+    // Méthodes pour gérer lObservable des tours
     public void addTourObserver(java.util.Observer o) {
         observableTour.addObserver(o);
     }
@@ -393,8 +430,6 @@ public class Jeu extends Thread{
         while (!estPartieTerminee()) {
             // Début du tour du joueur actif
             tourEnCours = true;
-            //  Initialiser le nombre d'unités au début du tour
-
             System.out.println("\n=== TOUR " + numeroTour + " - " + getJoueurActif().getPeuple() + " ===");
 
             // Le joueur actif peut jouer plusieurs coups pendant son tour
@@ -439,7 +474,6 @@ public class Jeu extends Thread{
     public int getToursMaximum() {
         return toursMaximum;
     }
-
     //  Méthodes pour obtenir les cases accessibles
 
     /**
@@ -463,8 +497,6 @@ public class Jeu extends Thread{
             return new java.util.ArrayList<>();
         }
 
-        // Utiliser cette unité pour calculer les cases accessibles
-        // (toutes les unités du même type ont la même portée de mouvement)
         return plateau.getCasesAccessibles(caseDepart, unite);
     }
 
@@ -484,7 +516,7 @@ public class Jeu extends Thread{
      */
     public boolean estPartieTerminee() {
         // Calcul : si on a dépassé le nombre de tours maximum pour tous les joueurs
-
+        // Pour 2 joueurs, 6 tours chacun = 12 tours au total
         int toursTotaux = (numeroTour - 1) * 2; // Chaque tour compte pour 2 joueurs
         return toursTotaux >= toursMaximum * 2;
     }
@@ -494,29 +526,37 @@ public class Jeu extends Thread{
      */
     public void terminerTour() {
         tourEnCours = false;
-
-        //  Réinitialiser le statut "déjà jouée" de toutes les unités
         reinitialiserUnitesJouees();
-
-        // Calculer les points du joueur actif (étape 7 - à implémenter plus tard)
+        // etap7: Calculer les points du joueur actif basés sur le terrain favori
         calculerPointsTerrainFavori(joueurActif);
-        // calculerPointsTerrainFavori(joueurActif);
-
-        // Passer au joueur suivant
+        // Étape 8 : Passer au joueur suivant selon le nombre de joueurs
         if (joueurActif == j1) {
             joueurActif = j2;
-        } else {
+        } else if (joueurActif == j2) {
+            if (nombreJoueurs >= 3) {
+                joueurActif = j3;
+            } else {
+                joueurActif = j1;
+                numeroTour++;
+            }
+        } else if (joueurActif == j3) {
+            if (nombreJoueurs >= 4) {
+                joueurActif = j4;
+            } else {
+                joueurActif = j1;
+                numeroTour++;
+            }
+        } else if (joueurActif == j4) {
             joueurActif = j1;
-            numeroTour++; // Nouveau tour quand on revient au joueur 1
+            numeroTour++;
         }
 
-        // Notifier les observateurs pour mettre à jour l'affichage
         notifierChangementTour();
 
         System.out.println("Tour terminé. Prochain joueur : " + joueurActif.getPeuple());
     }
 
-    // Réinitialiser le statut des unités jouées
+    //  Réinitialiser le statut des unités jouées
 
     /**
      * Réinitialise le statut "déjà jouée" de toutes les unités du plateau
@@ -542,17 +582,16 @@ public class Jeu extends Thread{
      */
     public void terminerTourManuellement() {
         if (tourEnCours) {
-            // Réveiller le thread qui attend dans getCoup() en envoyant null
-            coupRecu = null;  // Signal pour terminer le tour
+            coupRecu = null;
             synchronized (this) {
-                notify();  // Réveiller le thread en attente
+                notify();
             }
         }
     }
-    //calcule de point
+
     /**
-*  Calcule les points du joueur basés sur le controle de son terrain favori
-     * z la fin de son tour, le joueur gagne 1 point pour chaque case de son terrain favori
+     * Étape 7 : Calcule les points du joueur basés sur le contrôle de son terrain favori
+     * À la fin de son tour, le joueur gagne 1 point pour chaque case de son terrain favori
      * occupée par au moins une de ses unités
      * @param joueur Le joueur pour lequel calculer les points
      */

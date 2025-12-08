@@ -25,16 +25,18 @@ import modele.plateau.Plateau;
  *
  */
 public class VueControleur extends JFrame implements Observer {
-    private Plateau plateau; // référence sur une classe de modèle : permet d'accéder aux données du modèle pour le rafraichissement, permet de communiquer les actions clavier (ou souris)
+    private Plateau plateau;
     private Jeu jeu;
     private final int sizeX; // taille de la grille affichée
     private final int sizeY;
-    private static final int pxCase = 100; // nombre de pixel par case
+    private static final int pxCase = 100;
     // icones affichées dans la grille
     private Image icoElfes;
     // Étape 5 : Images d'unités par joueur (couleurs différentes)
-    private Image icoUniteJ1;  // Image pour le joueur 1
-    private Image icoUniteJ2;  // Image pour le joueur 2
+    private Image icoUniteJ1;  // Image pour le joueur 1 (bleu)
+    private Image icoUniteJ2;  // Image pour le joueur 2 (rouge)
+    private Image icoUniteJ3;  // Image pour le joueur 3 (vert)
+    private Image icoUniteJ4;  // Image pour le joueur 4 (jaune)
     // Images des biomes
     private Image icoDesert;
     private Image icoForet;
@@ -44,22 +46,22 @@ public class VueControleur extends JFrame implements Observer {
     private JComponent grilleIP;
     private Case caseClic1; // mémorisation des cases cliquées
     private Case caseClic2;
-    private Case caseSelectionnee;  // Étape 5 : Case actuellement sélectionnée
-    private Unites uniteSelectionnee;  // Étape 6 : Unité actuellement sélectionnée (pour gérer déplacement puis attaque)
-    private java.util.List<Case> casesAccessibles;  // Étape 5 : Liste des cases accessibles
-    private java.util.List<Case> casesAttaquables = new java.util.ArrayList<>();  // Étape 6 : Liste des cases qu'on peut attaquer
-    private boolean uniteADeplacee = false;  // Étape 6 : Indique si l'unité sélectionnée a déjà été déplacée
+    private Case caseSelectionnee;  //  Case actuellement sélectionnée
+    private Unites uniteSelectionnee;  // Unité actuellement sélectionnée (pour gérer déplacement puis attaque)
+    private java.util.List<Case> casesAccessibles;  // Liste des cases accessibles
+    private java.util.List<Case> casesAttaquables = new java.util.ArrayList<>();  // Liste des cases qu'on peut attaquer
+    private boolean uniteADeplacee = false;  //  Indique si l'unité sélectionnée a déjà été déplacée
 
-    // Étape 4 : Composants pour l'affichage des informations de tour
-    private JPanel panelInfo;  // Panneau d'information en haut
+    private JPanel panelInfo;
     private JLabel labelJoueurActif;  // Affiche le joueur actif
     private JLabel labelNumeroTour;    // Affiche le numéro de tour
     private JLabel labelScoreJ1;       // Affiche le score du joueur 1
     private JLabel labelScoreJ2;       // Affiche le score du joueur 2
+    private JLabel labelScoreJ3 = null;       // Affiche le score du joueur 3 (si présent)
+    private JLabel labelScoreJ4 = null;       // Affiche le score du joueur 4 (si présent)
     private JButton boutonTerminerTour; // Bouton pour terminer le tour
 
-    private ImagePanel[][] tabIP; // cases graphique (au moment du rafraichissement, chaque case va être associée à une icône background et front, suivant ce qui est présent dans le modèle)
-
+    private ImagePanel[][] tabIP;
 
     public VueControleur(Jeu _jeu) {
         jeu = _jeu;
@@ -73,10 +75,10 @@ public class VueControleur extends JFrame implements Observer {
         placerLesComposantsGraphiques();
 
         plateau.addObserver(this);
-        jeu.addTourObserver(this);  // Étape 4 : Observer aussi le jeu pour les changements de tour
+        jeu.addTourObserver(this);  //  Observer aussi le jeu pour les changements de tour
 
         mettreAJourAffichage();
-        mettreAJourInformationsTour();  // Étape 4 : Afficher les informations initiales
+        mettreAJourInformationsTour();  //  Afficher les informations initiales
 
     }
 
@@ -91,9 +93,11 @@ public class VueControleur extends JFrame implements Observer {
         // Chargement des images d'unités
         icoElfes = new ImageIcon("./data/units/unit_red.png").getImage();
 
-        // Étape 5 : Charger des images différentes pour chaque joueur
+        // Charger des images différentes pour chaque joueur
         icoUniteJ1 = new ImageIcon("./data/units/unit_blue.png").getImage();   // Joueur 1 = Bleu
         icoUniteJ2 = new ImageIcon("./data/units/unit_red.png").getImage();    // Joueur 2 = Rouge
+        icoUniteJ3 = new ImageIcon("./data/units/unit_green.png").getImage();   // Joueur 3 = Vert
+        icoUniteJ4 = new ImageIcon("./data/units/unit_yellow.png").getImage();  // Joueur 4 = Jaune
     }
 
 
@@ -101,10 +105,9 @@ public class VueControleur extends JFrame implements Observer {
     private void placerLesComposantsGraphiques() {
         setTitle("Smallworld");
         setResizable(true);
-        setSize(sizeX * pxCase, sizeX * pxCase + 100); // Étape 4 : Augmenter la hauteur pour le panneau d'info
+        setSize(sizeX * pxCase, sizeX * pxCase + 100); //Augmenter la hauteur pour le panneau d'info
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE); // permet de terminer l'application à la fermeture de la fenêtre
 
-        // Étape 4 : Créer le panneau d'information en haut
         panelInfo = new JPanel(new FlowLayout(FlowLayout.CENTER, 20, 10));
         panelInfo.setBorder(BorderFactory.createTitledBorder("Informations de Partie"));
 
@@ -112,6 +115,13 @@ public class VueControleur extends JFrame implements Observer {
         labelNumeroTour = new JLabel("Tour: -");
         labelScoreJ1 = new JLabel("J1: 0 pts");
         labelScoreJ2 = new JLabel("J2: 0 pts");
+
+        if (jeu.getJoueur3() != null) {
+            labelScoreJ3 = new JLabel("J3: 0 pts");
+        }
+        if (jeu.getJoueur4() != null) {
+            labelScoreJ4 = new JLabel("J4: 0 pts");
+        }
 
         boutonTerminerTour = new JButton("Terminer le tour");
         boutonTerminerTour.addActionListener(e -> {
@@ -123,6 +133,12 @@ public class VueControleur extends JFrame implements Observer {
         panelInfo.add(new JSeparator(SwingConstants.VERTICAL));
         panelInfo.add(labelScoreJ1);
         panelInfo.add(labelScoreJ2);
+        if (jeu.getJoueur3() != null) {
+            panelInfo.add(labelScoreJ3);
+        }
+        if (jeu.getJoueur4() != null) {
+            panelInfo.add(labelScoreJ4);
+        }
         panelInfo.add(new JSeparator(SwingConstants.VERTICAL));
         panelInfo.add(boutonTerminerTour);
 
@@ -138,39 +154,31 @@ public class VueControleur extends JFrame implements Observer {
 
                 tabIP[x][y] = iP; // on conserve les cases graphiques dans tabJLabel pour avoir un accès pratique à celles-ci (voir mettreAJourAffichage() )
 
-                final int xx = x; // permet de compiler la classe anonyme ci-dessous
+                final int xx = x;
                 final int yy = y;
                 // écouteur de clics
                 iP.addMouseListener(new MouseAdapter() {
                     @Override
                     public void mouseClicked(MouseEvent e) {
                         Case caseCliquee = plateau.getCases()[xx][yy];
-
-                        // Étape 6 : Gestion selon les règles : déplacement puis attaque possible
                         if (caseClic1 == null) {
-                            // Premier clic : sélectionner une unité
                             if (caseCliquee.getNombreUnites() > 0 &&
                                     caseCliquee.contientUniteDuJoueur(jeu.getJoueurActif())) {
                                 caseClic1 = caseCliquee;
                                 caseSelectionnee = caseClic1;
                                 uniteSelectionnee = caseClic1.getUniteNonJouee();
                                 uniteADeplacee = false;  // Pas encore déplacée
-
                                 // Obtenir les cases accessibles depuis cette case
                                 casesAccessibles = jeu.getCasesAccessibles(caseClic1);
-
-                                // Étape 6 : Obtenir aussi les cases attaquables
+                                //  Obtenir aussi les cases attaquables
                                 casesAttaquables = jeu.getCasesAttaquables(caseClic1);
 
                                 // Debug : afficher le nombre de cases attaquables trouvées
                                 System.out.println("DEBUG: Cases attaquables trouvées: " +
                                         (casesAttaquables != null ? casesAttaquables.size() : 0));
-
-                                // Mettre à jour l'affichage pour montrer les cases accessibles et attaquables
                                 mettreAJourAffichage();
                             }
                         } else {
-                            // Deuxième clic ou plus : déplacement ou attaque
 
                             // Vérifier si on clique sur une case attaquable (attaque)
                             if (casesAttaquables != null && casesAttaquables.contains(caseCliquee)) {
@@ -264,34 +272,33 @@ public class VueControleur extends JFrame implements Observer {
                         tabIP[x][y].setBackground(imageBiome);
                     }
 
-                    // Étape 5 : Réinitialiser les états d'affichage
                     tabIP[x][y].setFront(null);
                     tabIP[x][y].setNombreUnites(0);
                     tabIP[x][y].setAccessible(false);
                     tabIP[x][y].setSelectionnee(false);
-                    tabIP[x][y].setAttaquable(false);  // Étape 6 : Réinitialiser aussi (important !)
+                    tabIP[x][y].setAttaquable(false);
 
-                    // Afficher l'unité si présente
                     Unites u = c.getUnites();
                     int nombreUnites = c.getNombreUnites();
 
                     if (u instanceof Elfes && nombreUnites > 0) {
-                        // Étape 5 : Afficher une couleur différente selon le propriétaire
                         Joueur proprietaire = u.getProprietaire();
                         if (proprietaire == jeu.getJoueur1()) {
                             tabIP[x][y].setFront(icoUniteJ1);  // Joueur 1 = Bleu
                         } else if (proprietaire == jeu.getJoueur2()) {
                             tabIP[x][y].setFront(icoUniteJ2);  // Joueur 2 = Rouge
+                        } else if (jeu.getJoueur3() != null && proprietaire == jeu.getJoueur3()) {
+                            tabIP[x][y].setFront(icoUniteJ3);  // Joueur 3 = Vert
+                        } else if (jeu.getJoueur4() != null && proprietaire == jeu.getJoueur4()) {
+                            tabIP[x][y].setFront(icoUniteJ4);  // Joueur 4 = Jaune
                         } else {
-                            tabIP[x][y].setFront(icoElfes);  // Par défaut
+                            tabIP[x][y].setFront(icoElfes);
                         }
                         tabIP[x][y].setNombreUnites(nombreUnites);
                     }
                 }
             }
         }
-
-        // Étape 5 : Afficher la case sélectionnée et les cases accessibles
         if (caseSelectionnee != null) {
             Point pSelectionnee = getPositionCase(caseSelectionnee);
             if (pSelectionnee != null) {
@@ -308,7 +315,7 @@ public class VueControleur extends JFrame implements Observer {
             }
         }
 
-        // Étape 6 : Afficher les cases attaquables (fond rouge/orange)
+        //  Afficher les cases attaquables (fond rouge/orange)
         if (casesAttaquables != null) {
             System.out.println("DEBUG mettreAJourAffichage: Nombre de cases attaquables à afficher = " + casesAttaquables.size());
             for (Case c : casesAttaquables) {
@@ -327,7 +334,7 @@ public class VueControleur extends JFrame implements Observer {
         grilleIP.repaint();
     }
 
-    // Étape 5 : Méthode utilitaire pour obtenir la position d'une case
+    //  Méthode utilitaire pour obtenir la position d'une case
     private Point getPositionCase(Case c) {
         Case[][] cases = plateau.getCases();
         for (int x = 0; x < cases.length; x++) {
@@ -350,15 +357,32 @@ public class VueControleur extends JFrame implements Observer {
             if (joueurActif != null) {
                 labelJoueurActif.setText("Joueur actif: " + joueurActif.getPeuple() +
                         " (Terrain favori: " + joueurActif.getTerrainFavori() + ")");
-                labelJoueurActif.setForeground(joueurActif == jeu.getJoueur1() ? Color.BLUE : Color.RED);
+                // Couleur selon le joueur
+                if (joueurActif == jeu.getJoueur1()) {
+                    labelJoueurActif.setForeground(Color.BLUE);
+                } else if (joueurActif == jeu.getJoueur2()) {
+                    labelJoueurActif.setForeground(Color.RED);
+                } else if (jeu.getJoueur3() != null && joueurActif == jeu.getJoueur3()) {
+                    labelJoueurActif.setForeground(Color.GREEN);
+                } else if (jeu.getJoueur4() != null && joueurActif == jeu.getJoueur4()) {
+                    labelJoueurActif.setForeground(Color.YELLOW);
+                }
             }
 
             // Afficher le numéro de tour
             labelNumeroTour.setText("Tour: " + jeu.getNumeroTour() + " / " + jeu.getToursMaximum());
 
-            // Afficher les scores
+            // Afficher les scores de tous les joueurs
             labelScoreJ1.setText("J1 (" + jeu.getJoueur1().getPeuple() + "): " + jeu.getJoueur1().getScore() + " pts");
             labelScoreJ2.setText("J2 (" + jeu.getJoueur2().getPeuple() + "): " + jeu.getJoueur2().getScore() + " pts");
+
+            if (jeu.getJoueur3() != null && labelScoreJ3 != null) {
+                labelScoreJ3.setText("J3 (" + jeu.getJoueur3().getPeuple() + "): " + jeu.getJoueur3().getScore() + " pts");
+            }
+
+            if (jeu.getJoueur4() != null && labelScoreJ4 != null) {
+                labelScoreJ4.setText("J4 (" + jeu.getJoueur4().getPeuple() + "): " + jeu.getJoueur4().getScore() + " pts");
+            }
         }
     }
 
