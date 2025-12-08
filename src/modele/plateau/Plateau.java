@@ -29,6 +29,7 @@ public class Plateau extends Observable {
     private Case[][] grilleCases; // permet de récupérer une case à partir de ses coordonnées
     private Random random = new Random();
 
+    // Constructeur avec taille personnalisée
     public Plateau(int tailleX, int tailleY) {
         this.SIZE_X = tailleX;
         this.SIZE_Y = tailleY;
@@ -84,6 +85,8 @@ public class Plateau extends Observable {
     }
 
     public void initialiser() {
+        // Cette méthode est appelée après la création du plateau
+        // Les unités initiales sont placées par placerUnitesInitiales()
         setChanged();
         notifyObservers();
     }
@@ -95,6 +98,7 @@ public class Plateau extends Observable {
         setChanged();
         notifyObservers();
     }
+
     public void deplacerUnite(Case c1, Case c2) {
         if (c1.getNombreUnites() > 0) {
             Unites unite = c1.getUnites();
@@ -105,7 +109,6 @@ public class Plateau extends Observable {
             }
         }
     }
-
     /**
      * Vérifie si deux cases sont adjacentes (4 directions : haut, bas, gauche, droite)
      * @param c1 Première case
@@ -119,7 +122,7 @@ public class Plateau extends Observable {
         if (p1 == null || p2 == null) {
             return false;
         }
-        // Vérifier si les cases sont adjacentes (différence de 1 en x OU en y, mais pas les deux)
+
         int diffX = Math.abs(p1.x - p2.x);
         int diffY = Math.abs(p1.y - p2.y);
 
@@ -154,11 +157,13 @@ public class Plateau extends Observable {
         if (c.getNombreUnites() == 0) {
             return true;
         }
+
+        // Si la case contient une unité d'un autre joueur, elle peut être occupée (attaque)
         if (!c.contientUniteDuJoueur(joueur)) {
             return true;
         }
 
-
+        // Si la case contient une unité du même joueur, elle ne peut pas être occupée
         return false;
     }
 
@@ -225,7 +230,7 @@ public class Plateau extends Observable {
         return casesAccessibles;
     }
 
-    //  Trouver les cases qu'on peut attaquer depuis une case donnée
+    // Étape 6 : Trouver les cases qu'on peut attaquer depuis une case donnée
     // En gros ça retourne toutes les cases adjacentes qui ont des unités ennemies
     public java.util.List<Case> getCasesAttaquables(Case caseDepart, Joueur attaquant) {
         java.util.List<Case> casesAttaquables = new java.util.ArrayList<>();
@@ -240,7 +245,7 @@ public class Plateau extends Observable {
             for (int y = 0; y < SIZE_Y; y++) {
                 Case c = grilleCases[x][y];
                 if (c == null || c == caseDepart) {
-                    continue;
+                    continue;  // On skip la case de départ
                 }
 
                 // Vérifier si la case est adjacente (à côté)
@@ -281,7 +286,7 @@ public class Plateau extends Observable {
     }
 
     /**
-     * Place les unités initiales dans les coins du plateau selon le nombre de joueurs
+     * Étape 8 : Place les unités initiales dans les coins du plateau selon le nombre de joueurs
      * Pour 2 joueurs : coins opposés (0,0) et (SIZE_X-1, SIZE_Y-1)
      * Pour 3 joueurs : 3 coins (0,0), (SIZE_X-1, 0), (0, SIZE_Y-1)
      * Pour 4 joueurs : 4 coins (0,0), (SIZE_X-1, 0), (0, SIZE_Y-1), (SIZE_X-1, SIZE_Y-1)
@@ -357,6 +362,7 @@ public class Plateau extends Observable {
         notifyObservers();
     }
 
+    // Méthode de compatibilité pour 2 joueurs (ancienne signature)
     public void placerUnitesInitiales(Joueur j1, Joueur j2) {
         placerUnitesInitiales(2, j1, j2, null, null);
     }
