@@ -137,14 +137,10 @@ public class Jeu extends Thread{
 
     }
 
-
-    //  Appliquer un déplacement (sans marquer comme jouée, pour permettre attaque après)
     public void appliquerDeplacement(Case caseDepart, Case caseArrivee) {
         if (caseDepart == null || caseArrivee == null) {
             return;
         }
-
-        // Obtenir une unité non déplacée de la case de départ (pour éviter déplacement multiple)
         Unites uniteADeplacer = caseDepart.getUniteNonDeplacee();
 
         if (uniteADeplacer == null) {
@@ -248,7 +244,6 @@ public class Jeu extends Thread{
 
     //  Résoudre une attaque entre deux cases
     private void resoudreAttaque(Case caseAttaquante, Case caseAttaquee, Unites uniteAttaquante) {
-        // Récupérer une unité ennemie sur la case attaquee (on prend la première qu'on trouve)
         Unites uniteDefenseuse = null;
         for (Unites u : caseAttaquee.getToutesLesUnites()) {
             if (u.getProprietaire() != uniteAttaquante.getProprietaire()) {
@@ -301,8 +296,6 @@ public class Jeu extends Thread{
                     " gagne 1 point ! Score: " + uniteDefenseuse.getProprietaire().getScore());
         }
     }
-
-    //  Calculer la force de combat d'une unité
     // Prend en compte le terrain, le peuple, et le nombre d'unités sur la case
     private int calculerForceCombat(Unites unite, Case c) {
         int force = 1;
@@ -450,6 +443,13 @@ public class Jeu extends Thread{
         // La partie est terminée
         System.out.println("\n=== PARTIE TERMINÉE ===");
         afficherScoresFinaux();
+
+        // Determiner le gagnant
+        Joueur gagnant = determinerGagnant();
+        System.out.println("\n🏆 GAGNANT : Joueur " + gagnant.getPeuple() + " avec " + gagnant.getScore() + " points !");
+
+        // Notifier les observateurs que la partie est terminee
+        notifierChangementTour();
     }
 
     //  Méthodes de gestion des tours
@@ -505,8 +505,6 @@ public class Jeu extends Thread{
         if (caseDepart == null || !plateau.contientUniteDuJoueur(caseDepart, joueurActif)) {
             return new java.util.ArrayList<>();
         }
-
-        // Retourner les cases attaquables depuis cette case
         return plateau.getCasesAttaquables(caseDepart, joueurActif);
     }
 
@@ -517,8 +515,8 @@ public class Jeu extends Thread{
     public boolean estPartieTerminee() {
         // Calcul : si on a dépassé le nombre de tours maximum pour tous les joueurs
         // Pour 2 joueurs, 6 tours chacun = 12 tours au total
-        int toursTotaux = (numeroTour - 1) * 2; // Chaque tour compte pour 2 joueurs
-        return toursTotaux >= toursMaximum * 2;
+        int toursTotaux = (numeroTour - 1) * nombreJoueurs;
+        return toursTotaux >= toursMaximum * nombreJoueurs;
     }
 
     /**
@@ -554,9 +552,17 @@ public class Jeu extends Thread{
         notifierChangementTour();
 
         System.out.println("Tour terminé. Prochain joueur : " + joueurActif.getPeuple());
+
+        // Verifier si la partie est terminee apres ce tour
+        if (estPartieTerminee()) {
+            System.out.println("\n=== PARTIE TERMINÉE ===");
+            afficherScoresFinaux();
+            Joueur gagnant = determinerGagnant();
+            System.out.println("\n🏆 GAGNANT : Joueur " + gagnant.getPeuple() + " avec " + gagnant.getScore() + " points !");
+            notifierChangementTour();
+        }
     }
 
-    //  Réinitialiser le statut des unités jouées
 
     /**
      * Réinitialise le statut "déjà jouée" de toutes les unités du plateau
@@ -567,7 +573,6 @@ public class Jeu extends Thread{
             for (int y = 0; y < cases[x].length; y++) {
                 Case c = cases[x][y];
                 if (c != null) {
-                    // Réinitialiser toutes les unités de cette case
                     for (Unites unite : c.getToutesLesUnites()) {
                         unite.reinitialiserTour();
                     }
@@ -611,7 +616,6 @@ public class Jeu extends Thread{
                 if (c == null) {
                     continue;
                 }
-
                 // Vérifier si la case est du terrain favori du joueur
                 if (c.getBiome() == terrainFavori) {
                     // Vérifier si le joueur a au moins une unité sur cette case
@@ -639,7 +643,41 @@ public class Jeu extends Thread{
         System.out.println("Scores finaux :");
         System.out.println("Joueur 1 (" + j1.getPeuple() + "): " + j1.getScore() + " points");
         System.out.println("Joueur 2 (" + j2.getPeuple() + "): " + j2.getScore() + " points");
+        if (nombreJoueurs >= 3 && j3 != null) {
+            System.out.println("Joueur 3 (" + j3.getPeuple() + "): " + j3.getScore() + " points");
+        }
+        if (nombreJoueurs >= 4 && j4 != null) {
+            System.out.println("Joueur 4 (" + j4.getPeuple() + "): " + j4.getScore() + " points");
+        }
+    }
+
+    // Determine le joueur gagnant celui avec le score le plus eleve
+    public Joueur determinerGagnant() {
+        Joueur gagnant = j1;
+        int scoreMax = j1.getScore();
+
+        if (j2.getScore() > scoreMax) {
+            gagnant = j2;
+            scoreMax = j2.getScore();
+        }
+
+        if (nombreJoueurs >= 3 && j3 != null && j3.getScore() > scoreMax) {
+            gagnant = j3;
+            scoreMax = j3.getScore();
+        }
+
+        if (nombreJoueurs >= 4 && j4 != null && j4.getScore() > scoreMax) {
+            gagnant = j4;
+            scoreMax = j4.getScore();
+        }
+
+        return gagnant;
+    }
+
+    public boolean estPartieTermineeMaintenant() {
+        return estPartieTerminee();
     }
 
 
 }
+

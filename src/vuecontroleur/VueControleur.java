@@ -394,8 +394,33 @@ public class VueControleur extends JFrame implements Observer {
             public void run() {
                 mettreAJourAffichage();
                 mettreAJourInformationsTour();  // Étape 4 : Mettre à jour aussi les infos de tour
+
+                if (jeu != null && jeu.estPartieTermineeMaintenant()) {
+                    afficherFinDePartie();
+                }
             }
         });
 
     }
+
+    private void afficherFinDePartie() {
+        Joueur gagnant = jeu.determinerGagnant();
+
+        String message = "🎉 PARTIE TERMINÉE 🎉\n\n";
+        message += "Scores finaux :\n";
+        message += "Joueur 1 (" + jeu.getJoueur1().getPeuple() + "): " + jeu.getJoueur1().getScore() + " points\n";
+        message += "Joueur 2 (" + jeu.getJoueur2().getPeuple() + "): " + jeu.getJoueur2().getScore() + " points\n";
+
+        if (jeu.getJoueur3() != null) {
+            message += "Joueur 3 (" + jeu.getJoueur3().getPeuple() + "): " + jeu.getJoueur3().getScore() + " points\n";
+        }
+        if (jeu.getJoueur4() != null) {
+            message += "Joueur 4 (" + jeu.getJoueur4().getPeuple() + "): " + jeu.getJoueur4().getScore() + " points\n";
+        }
+
+        message += "\n🏆 GAGNANT : Joueur " + gagnant.getPeuple() + " avec " + gagnant.getScore() + " points !";
+
+        JOptionPane.showMessageDialog(this, message, "Fin de Partie", JOptionPane.INFORMATION_MESSAGE);
+    }
 }
+

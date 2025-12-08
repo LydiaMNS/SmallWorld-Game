@@ -25,7 +25,7 @@ public class Main {
                 int nombreJoueurs = fenetreChoix.afficherEtObtenirNombreJoueurs();
 
                 fenetreTemp.dispose();
-
+// les If c'etais just pr les teste dans la console (system.out)
                 if (nombreJoueurs > 0) {
                     System.out.println("Nombre de joueurs choisi : " + nombreJoueurs);
                     System.out.println("Lancement de la partie...");
